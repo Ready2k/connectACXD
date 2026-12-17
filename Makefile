@@ -1,11 +1,37 @@
-.PHONY: check estimate test lint
-check: test lint estimate
+PYTHON = uv run --frozen python
+RELEASE = $(PYTHON) -m pipeline.release
+TARGET ?= .release/target.local.json
+export TARGET STAGE APPROVAL
+
+.PHONY: check estimate test lint sdk package validate plan apply verify probe destroy
+
+check: lint test sdk estimate
 
 test:
-	python3 -m unittest discover -s tests -v
+	$(PYTHON) -m unittest discover -s tests -v
 
 lint:
-	uvx --from cfn-lint==1.63.0 cfn-lint infra/finops/monthly-budget.yaml
+	uv lock --check
+	uv run --frozen cfn-lint -t infra/*/*.yaml -r eu-west-2 us-east-1
+
+sdk:
+	npm ci --ignore-scripts --no-fund --no-audit
+	node acxd/validate.mjs
 
 estimate:
 	python3 finops/estimate.py
+
+package: check
+	$(RELEASE) package
+
+validate:
+	$(RELEASE) validate --target "$$TARGET"
+
+plan verify:
+	$(RELEASE) $@ --target "$$TARGET" --stage "$$STAGE"
+
+apply destroy:
+	$(RELEASE) $@ --target "$$TARGET" --stage "$$STAGE" --approval "$$APPROVAL"
+
+probe: sdk
+	$(RELEASE) probe --target "$$TARGET"

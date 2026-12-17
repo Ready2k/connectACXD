@@ -1,0 +1,31 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Isolated synthetic junior application state. No live Connect routes, secrets or customer evidence.
+Parameters:
+  InstanceArn:
+    Type: String
+    AllowedPattern: 'arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}'
+Resources:
+  Applications:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: !Sub '${AWS::StackName}-applications'
+      AttributeDefinitions:
+        - {AttributeName: applicationId, AttributeType: S}
+      KeySchema:
+        - {AttributeName: applicationId, KeyType: HASH}
+      BillingMode: PAY_PER_REQUEST
+      OnDemandThroughput:
+        MaxReadRequestUnits: 10
+        MaxWriteRequestUnits: 5
+      TimeToLiveSpecification:
+        AttributeName: expiresAt
+        Enabled: true
+  Events:
+    Type: AWS::Logs::LogGroup
+    Properties:
+      LogGroupName: !Sub '/connect-demos/${AWS::StackName}/events'
+      RetentionInDays: 7
+Outputs:
+  ProtectedInstance: {Value: !Ref InstanceArn}
+  ApplicationsTable: {Value: !Ref Applications}
+  EventLogGroup: {Value: !Ref Events}

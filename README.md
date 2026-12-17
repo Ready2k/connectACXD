@@ -8,7 +8,7 @@
 
 Use the existing Connect Customer instance as a protected input. Build all other dependencies from source through portable CI, with CloudFormation by default. Each demo includes least-privilege access, CloudWatch Omni, budget controls and a tested removal path.
 
-Run `make estimate` with Python 3 for a local scenario comparison. Run `make check` with Python 3, Make and uv for cost tests and pinned template linting. The first lint run downloads its tool. Neither command needs AWS credentials. The full deployment pipeline is a design contract at this stage.
+**Start with the [junior account foundations and release runbook](pipeline/README.md).** Run `make check` for offline tests, CloudFormation linting, ACXD draft validation and cost examples. Run `make package` from a clean commit for the release archive. The portable pipeline supports reviewed infrastructure changes and sandbox cleanup. The ACXD draft remains unpublished. Live validation is outstanding.
 
 ## The first banking showcase
 

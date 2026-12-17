@@ -1,0 +1,7 @@
+{
+  "name": "connect-junior-acxd",
+  "private": true,
+  "type": "module",
+  "engines": {"node": ">=22"},
+  "dependencies": {"amazon-connect-acxd-sdk": "0.8.0"}
+}

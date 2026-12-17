@@ -1,0 +1,26 @@
+{
+  "flowId": "junior-sandbox-welcome",
+  "mainLanguageCode": "en-GB",
+  "description": "Synthetic family walkthrough. No document, speech or camera capture.",
+  "nodes": {
+    "4be8e513-4d9d-4594-bf27-e97bbe87f1cc": {
+      "nodeId": "4be8e513-4d9d-4594-bf27-e97bbe87f1cc",
+      "type": "start",
+      "childNodes": [{"nodeId": "080363b0-7172-4144-854c-54ffa1d25026"}]
+    },
+    "080363b0-7172-4144-854c-54ffa1d25026": {
+      "nodeId": "080363b0-7172-4144-854c-54ffa1d25026",
+      "type": "basic",
+      "messages": [
+        {"type": "text", "body": "Welcome to the junior account demo. Please use the sample documents only. Keep real names, photos and account details private."},
+        {"type": "text", "body": "Parent or guardian, start together with your child. You can share the screen or hand the phone over for their turn. You’ll need to sign in again before confirming anything."},
+        {"type": "text", "body": "No camera or microphone? You can ask for help in writing. This preview stops here. No application has been submitted."}
+      ],
+      "childNodes": [{"nodeId": "30b0bda0-977a-4226-98aa-fd8f82528c57"}]
+    },
+    "30b0bda0-977a-4226-98aa-fd8f82528c57": {
+      "nodeId": "30b0bda0-977a-4226-98aa-fd8f82528c57",
+      "type": "end"
+    }
+  }
+}

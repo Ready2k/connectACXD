@@ -29,7 +29,7 @@ The only pre-existing **workload** is a full Connect Customer instance. Take a t
 
 ## 3. Portable release contract
 
-The thin CI wrapper supplies temporary credentials and non-secret parameters to versioned, non-interactive commands. Each stage must have documented inputs, outputs, exit status, timeouts and safe retry semantics. The table defines the target contract for future workloads. The [current offline checks](Makefile) cover the FinOps starter only.
+The thin CI wrapper supplies temporary credentials and non-secret parameters to versioned, non-interactive commands. Each stage must have documented inputs, outputs, exit status, timeouts and safe retry semantics. The table defines the target contract for future workloads. The [junior foundation pipeline](pipeline/README.md) implements the first infrastructure stages. The runbook lists the outstanding release evidence.
 
 | Stage | Required result |
 |---|---|

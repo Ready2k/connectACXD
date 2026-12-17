@@ -1,0 +1,8 @@
+{
+  "name": "Junior accounts sandbox",
+  "flows": [{"flowId": "junior-sandbox-welcome"}],
+  "settings": {
+    "languageCode": "en-GB",
+    "defaultFlows": {"welcome": {"flowId": "junior-sandbox-welcome"}}
+  }
+}

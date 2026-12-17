@@ -1,0 +1,45 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Shared single-account CloudWatch Omni foundation. Review regional data visibility before provisioning.
+Parameters:
+  ObserverRoleArn:
+    Type: String
+    AllowedPattern: 'arn:aws:iam::[0-9]{12}:role/.+'
+Resources:
+  Domain:
+    Type: AWS::CloudWatch::Domain
+    Properties:
+      Name: !Sub 'connect-demos-${AWS::AccountId}'
+      IdentityProviders: [IAM]
+  Operator:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudwatch.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/CloudWatchOmniSpaceAccessPolicy']
+      PermissionsBoundary: arn:aws:iam::aws:policy/CloudWatchOmniSpaceAccessPolicy
+  Space:
+    Type: AWS::CloudWatch::Space
+    Properties:
+      DomainId: !GetAtt Domain.DomainId
+      Name: !Sub 'connect-demos-${AWS::Region}'
+      DataAccessRoleArn: !GetAtt Operator.Arn
+  Reader:
+    Type: AWS::CloudWatch::AccessGrant
+    Properties:
+      Name: connect-demo-observer
+      DomainId: !GetAtt Domain.DomainId
+      SpaceId: !GetAtt Space.SpaceId
+      Permission: READ
+      Principal:
+        PrincipalType: IAM_ROLE
+        PrincipalId: !Ref ObserverRoleArn
+Outputs:
+  DomainId: {Value: !GetAtt Domain.DomainId}
+  SpaceId: {Value: !GetAtt Space.SpaceId}

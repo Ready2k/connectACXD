@@ -1,0 +1,15 @@
+{
+  "account": "000000000000",
+  "region": "eu-west-2",
+  "instance": "arn:aws:connect:eu-west-2:000000000000:instance/00000000-0000-4000-8000-000000000000",
+  "customer_full_confirmed": false,
+  "owner": "cx-platform",
+  "cost_center": "demo",
+  "expires_utc": null,
+  "monthly_usd": null,
+  "alert_email": null,
+  "planner_arn": null,
+  "approver_arn": null,
+  "observer_arn": null,
+  "workspace_id": null
+}
