@@ -1,0 +1,29 @@
+{
+  "demo": "junior-accounts",
+  "region": "us-east-1",
+  "currency": "USD",
+  "rate_card_date": "2026-12-17",
+  "monthly_budget_usd": null,
+  "rates": {
+    "voice_minute": 0.038, "web_audio_minute": 0.010,
+    "chat_message": 0.010, "live_sync_minute": 0.010, "task": 0.070,
+    "http_request": 0.000001, "lambda_request": 0.0000002, "lambda_gb_s": 0.0000166667,
+    "ddb_rru": 0.000000125, "ddb_wru": 0.000000625, "ddb_gb_month": 0.25,
+    "secret_month": 0.40, "secret_request": 0.000005,
+    "log_gb": 0.50, "span_gb": 0.35, "otel_metric_gb": 0.50,
+    "retained_gb_month": 0.03, "extra_query_gb": 0.005
+  },
+  "monthly": {"secret_month": 1, "ddb_gb_month": 0.01},
+  "per_run": {
+    "http_request": 30, "lambda_request": 40, "lambda_gb_s": 2,
+    "ddb_rru": 50, "ddb_wru": 25, "secret_request": 2,
+    "log_gb": 0.002, "span_gb": 0.001, "otel_metric_gb": 0.0001,
+    "retained_gb_month": 0.001, "query_gb": 0.020
+  },
+  "scenarios": {
+    "Idle": {"runs": 0},
+    "Chat rehearsal": {"runs": 10, "messages": 12, "sync_seconds": 90},
+    "Web voice": {"runs": 50, "voice_seconds": 180, "sync_seconds": 120, "tasks": 5},
+    "Showcase month": {"runs": 250, "voice_seconds": 180, "sync_seconds": 120, "tasks": 50}
+  }
+}

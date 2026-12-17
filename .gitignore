@@ -1,0 +1,27 @@
+.DS_Store
+__pycache__/
+*.py[cod]
+.venv/
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+.aws/
+node_modules/
+tmp/
+.cfn/
+.aws-sam/
+cdk.out/
+*.tfstate*
+*.local.json
+# Local release inputs and build products
+.release/
+*.local.yaml
+*.local.yml
+*.local.env
+promo/**/score.wav
+promo/**/test.jpg
+promo/**/review.jpg
+promo/check.jpg
+promo/junior/original/

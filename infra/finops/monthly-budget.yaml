@@ -1,0 +1,62 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Monthly spend alerts for one demo across environments in the billing scope of the deploying account
+Parameters:
+  Demo:
+    Type: String
+    AllowedPattern: '[a-z][a-z0-9-]{1,39}'
+  MonthlyLimitUSD:
+    Type: Number
+    MinValue: 0.01
+  AlertEmail:
+    Type: String
+    NoEcho: true
+    AllowedPattern: '[^@ ]+@[^@ ]+[.][^@ ]+'
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+Resources:
+  DemoBudget:
+    Type: AWS::Budgets::Budget
+    Properties:
+      Budget:
+        BudgetName: !Sub 'connect-demos-${Demo}-monthly'
+        BudgetType: COST
+        TimeUnit: MONTHLY
+        BudgetLimit:
+          Amount: !Ref MonthlyLimitUSD
+          Unit: USD
+        Metrics: [UnblendedCost]
+        FilterExpression:
+          And:
+            - Tags:
+                Key: Project
+                Values: [connect-demos]
+                MatchOptions: [EQUALS]
+            - Tags:
+                Key: Demo
+                Values: [!Ref Demo]
+                MatchOptions: [EQUALS]
+      ResourceTags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: !Ref Demo}
+        - {Key: Environment, Value: shared}
+        - {Key: Component, Value: finops}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+        - {Key: ManagedBy, Value: cloudformation}
+      NotificationsWithSubscribers:
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, ThresholdType: PERCENTAGE, Threshold: 50}
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref AlertEmail}
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, ThresholdType: PERCENTAGE, Threshold: 80}
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref AlertEmail}
+        - Notification: {NotificationType: ACTUAL, ComparisonOperator: GREATER_THAN, ThresholdType: PERCENTAGE, Threshold: 100}
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref AlertEmail}
+        - Notification: {NotificationType: FORECASTED, ComparisonOperator: GREATER_THAN, ThresholdType: PERCENTAGE, Threshold: 100}
+          Subscribers:
+            - {SubscriptionType: EMAIL, Address: !Ref AlertEmail}
