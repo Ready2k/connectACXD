@@ -155,7 +155,7 @@ def device(x,t,i):
   else:
    person(m-78,481,68,False,t,1);person(m+88,521,52,True,t,-1)
   box(z,644,433,40,0,'#f6f9ff')
-  b='Selfie check' if i==6 else 'Together on camera'
+  b='Video check' if i==6 else 'Together on camera'
   a='Pass the phone' if i==7 else 'Check complete' if t>2.4 else 'Look at the camera'
   if i==6 and t>2.4:tick(m+98,398)
  elif i==9:
@@ -263,7 +263,7 @@ scenes=[
 (0,'SUNDAY   /   AT HOME',['“We’re both here.','Can we do it now?”'],'Mum signs in on her phone.'),
 (3,'TOUCHPOINT   /   ASK BY VOICE',['“What do I need','for Maya?”'],'Agentic CX Designer checks the bank’s guide.'),
 (0,'BANK APP   /   PRIVATE SCAN',['“Move back a little.','That’s it.”'],'The bank app spots a cropped edge and asks for a retake.'),
-(3,'PARENT   /   IDENTITY CHECK',['“Now look at','the camera.”'],'The bank checks Mum’s selfie separately with Rekognition Face Liveness.'),
+(3,'PARENT   /   IDENTITY CHECK',['“Say the words','on screen.”'],'The demo checks Mum’s presence and lip movement as she speaks on video.'),
 (0,'FAMILY   /   ONE APPLICATION',['Join on camera','or pass the phone.'],'The bank checks parental authority separately.'),
 (2,'MUM   /   HANDOVER',['“Your turn, Maya.”'],'Mum’s balances and documents stay private.'),
 (2,'MAYA   /   CHILD VIEW',['“Can I have','the purple one?”'],'Maya picks her card. Only Mum can apply.'),
@@ -275,7 +275,7 @@ scenes=[
 (2,'NEW APPLICATION   /   FRAUD SIMULATION',['What if the parent','is AI-generated?'],'A second applicant submits an altered document and a synthetic selfie.'),
 (2,'SYNTHETIC VOICE   /   FRESH PHRASE',['The voice gets','every word right.'],'Connect recognises the phrase. The words alone can’t identify the speaker.'),
 (1,'BANK VIEW   /   DOCUMENT CHECK',['The date looks','convincing.'],'Textract reads the date. The bank compares it with a simulated issuer record.'),
-(1,'BANK VIEW   /   INDEPENDENT CHECKS',['The selfie check','is inconclusive.'],'The correct words cannot override the conflicting evidence.'),
+(1,'BANK VIEW   /   INDEPENDENT CHECKS',['Video liveness','is inconclusive.'],'The correct words cannot override the conflicting evidence.'),
 (0,'BANK VIEW   /   DECISION',['No account opens.','A specialist checks.'],'The bank puts the application on hold. Amazon Connect routes the review.'),
 (2,'JUNIOR ACCOUNTS',['One phone.','Two people.','On their time.'],'Amazon Connect  +  Agentic CX Designer')]
 scenes.extend([

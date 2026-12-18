@@ -23,10 +23,16 @@ This is a fictional bank journey. Use synthetic documents, illustrated participa
 
 ## Two ways to take part
 
-- **Together on camera.** Show a simulated shared preview with both people in the frame. Guide them through separate turns. End the shared view before any individual selfie step. [Amplify Face Liveness](https://ui.docs.amplify.aws/react/connected-components/liveness) lists multiple faces as an error. A shared shot alone cannot establish identity or parental authority.
+- **Together on camera.** Show a simulated shared preview with both people in the frame. Guide them through separate turns. Switch to a private adult video for the spoken challenge. Keep the child outside the capture. [Amplify Face Liveness](https://ui.docs.amplify.aws/react/connected-components/liveness) lists multiple faces as an error. A shared shot alone cannot establish identity or parental authority.
 - **Pass the phone.** The parent starts the handover. Close the private view and disable back navigation to adult data. Give the child a restricted session tied to the same application. Return to an adult authentication screen on completion, timeout or interruption. A handover records participation but cannot independently prove physical proximity.
 
 If either participant is absent, save progress and invite them to resume together. If the fictional policy requires independently verified co-presence, route uncertain cases to review. Never infer a family relationship from facial similarity.
+
+## Check presence while the parent speaks
+
+Start one private audio and video capture before revealing a fresh random phrase. Keep the parent’s face in view throughout the response. Assess liveness on the video frames covering the spoken words. Check that visible speech aligns with the audio. The bank must bind the audio, video, challenge and response interval to the same single-use attempt. Scoring may finish afterwards. An earlier selfie cannot satisfy this requirement.
+
+Simulate these signals until the integration is proven. [Rekognition Face Liveness](https://docs.aws.amazon.com/rekognition/latest/dg/face-liveness.html) scores a prompted video selfie. Its result alone cannot establish that the person on screen spoke the phrase. Neither a transcript nor matching timestamps prove speaker identity. Require trusted capture and independently validated audiovisual checks before relying on this path. Keep uncertain attempts pending and offer assisted verification.
 
 ## The moment to demonstrate twice
 
@@ -52,7 +58,7 @@ The “Will this do?” scanner and optional adult challenge below can also run 
 
 1. **Guided document check · complexity 2.** Start with a mobile web app, Touchpoint, ACXD knowledge search, Live Sync and four synthetic fixtures. Use predefined extraction results first. The knowledge base explains policy. A versioned rules service determines the next step. Never add customer uploads to the shared knowledge base.
 2. **Capture and specialist assistance · complexity 3.** Add camera capture, quality checks, extraction and a Connect queue. Pass the reference and safe status codes to the workspace. Keep image processing outside the conversational context. Pause any screen share before sensitive capture. Live Sync guides the app. Human support is a separate transfer.
-3. **Identity challenge lab · complexity 4.** Simulate outcomes by default. For an opt-in technical trial, test Rekognition Face Liveness separately from any document portrait comparison. Generate a fresh, short-lived, single-use phrase per attempt. For A, Connect agentic voice recognises speech and ACXD passes the latest utterance via a scoped data request. For B, use Transcribe on the app’s own audio. In both, the bank checks the single-use phrase. A correct response cannot establish human origin or rule out generated audio. Offer an equivalent assisted path for speech, hearing, camera or language barriers. Keep any real media out of logs, recordings and the demo dataset.
+3. **Identity challenge lab · complexity 4.** Simulate outcomes by default. Test the same-video requirement above independently of any portrait comparison. Generate a fresh, short-lived, single-use phrase per attempt. For A, Connect agentic voice recognises speech and ACXD passes the latest utterance via a scoped data request. For B, use Transcribe on the app’s own audio. In both, the bank checks the single-use phrase. A correct response cannot establish human origin or rule out generated audio. Offer an equivalent assisted path for speech, hearing, camera or language barriers. Keep any real media out of logs, recordings and the demo dataset.
 
 ## Document and adult challenge tests
 
@@ -64,7 +70,8 @@ Use a fictional policy accepting a utility bill in the applicant’s name at the
 | Bill issued 91 days ago | Explain the 90-day rule and offer alternatives. No pointless retake. |
 | Readable recent bill for another person | Offer a different document or review. Do not read the other name aloud. |
 | Matching bill issued 90 days ago | Mark the address evidence step complete under the demo rule. Keep identity checks separate. |
-| Correct phrase and inconclusive selfie | Show both results. No automatic approval. |
+| Correct phrase and inconclusive video liveness | Show both results. No automatic approval. |
+| Earlier successful selfie followed by correct speech, or replayed audio over a silent face | Reject the attempt even if the words match. Keep the application pending. |
 | Expired phrase, interrupted capture or declined camera | Invalidate the previous attempt and offer retry or assistance. Preserve progress. |
 | Transfer then double submission | Same application reference, one submission receipt, no raw document or biometric data in the guide. |
 
