@@ -1,0 +1,99 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stage 4 - Junior sandbox plan and execution entry roles
+Parameters:
+  IdentityCenterArn:
+    Type: String
+    AllowedPattern: 'arn:aws:sso:::instance/ssoins-[a-zA-Z0-9-]{16}'
+  UserId:
+    Type: String
+    AllowedPattern: '([0-9a-f]{10}-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  TargetAccount:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+  PrimaryRegion:
+    Type: String
+    Description: Confirmed IAM Identity Center primary region
+    AllowedPattern: '[a-z]{2}(-[a-z]+)+-[0-9]+'
+  PlannerRoleName:
+    Type: String
+    AllowedPattern: 'connect-demos-junior-foundation-Planner-[A-Za-z0-9]+'
+  DeployerRoleName:
+    Type: String
+    AllowedPattern: 'connect-demos-junior-foundation-Deployer-[A-Za-z0-9]+'
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+Rules:
+  IdentityCenterRegion:
+    Assertions:
+      - Assert: !Equals [!Ref PrimaryRegion, !Ref AWS::Region]
+        AssertDescription: Switch CloudFormation to the IAM Identity Center primary region
+  LocalAccount:
+    Assertions:
+      - Assert: !Equals [!Ref TargetAccount, !Ref AWS::AccountId]
+        AssertDescription: Install in the target account only
+Resources:
+  Planner:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDJuniorPlanner
+      Description: Assume only the Junior foundation Planner role
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Resource: !Sub 'arn:aws:iam::${TargetAccount}:role/connect-acxd/junior/${PlannerRoleName}'
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: shared}
+        - {Key: Component, Value: onboarding}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+  PlannerAssignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt Planner.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount
+  Approver:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDJuniorApprover
+      Description: Assume only the Junior foundation Deployer role
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: sts:AssumeRole
+            Resource: !Sub 'arn:aws:iam::${TargetAccount}:role/connect-acxd/junior/${DeployerRoleName}'
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: shared}
+        - {Key: Component, Value: onboarding}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+  ApproverAssignment:
+    DependsOn: PlannerAssignment
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt Approver.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount

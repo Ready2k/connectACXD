@@ -84,6 +84,14 @@ class Foundation(unittest.TestCase):
             with self.assertRaises(ValueError):
                 validate(dict(c, **{field: value}), stage="budget")
 
+    def test_junior_can_leave_omni_locked(self):
+        c = dict(target(), observer_arn=None)
+        validate(c, stage="junior")
+        self.assertEqual(spec(c, "omni")[1]["ObserverRoleArn"], "LOCKED")
+        for key in ("planner_arn", "approver_arn", "expires_utc"):
+            with self.assertRaises(ValueError):
+                validate(dict(c, **{key: None}), stage="junior")
+
     def test_reject_invalid_inputs(self):
         validate(target())
         for field, value in [

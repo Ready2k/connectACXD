@@ -132,7 +132,7 @@ aws sts get-caller-identity
 
 Check the target account and AWSReservedSSO_ConnectACXDFoundationDeploy_ role before bootstrap. This trusted operator controls role trust and inline policies under the reserved /connect-acxd/junior/ path via CloudFormation. Keep unrelated roles outside it. The boundary caps combined sandbox rights. Review trust and separation on every change. Bucket and execution role patterns accommodate generated suffixes. DescribeLogGroups requires a wildcard. Inventory the untagged managed policy and assignment under the access stack and its shared owner. Remove the assignment via template update when work ends. Keep the boundary until all dependent roles are retired. The one-hour session does not expire the assignment.
 
-For the initial shared bootstrap, leave both planner_arn and approver_arn null until separate CI principals are approved. Both trust policies deny assumption in this mode. Review the change set and retained storage costs before applying. Supply both distinct ARNs in a reviewed bootstrap update to enable release access. Set observer_arn and the sandbox expiry before the junior sandbox plan. Keep the bootstrap target unchanged between plan, apply and verify.
+For the initial shared bootstrap, leave both planner_arn and approver_arn null until separate CI principals are approved. Both trust policies deny assumption in this mode. Review the change set and retained storage costs before applying. Supply both distinct ARNs in a reviewed bootstrap update to enable release access. Set the sandbox expiry before the junior plan. Leave observer_arn null while the Omni reader is locked. Keep the bootstrap target unchanged between plan, apply and verify.
 
 ## Stage 3 CloudWatch Omni access
 
@@ -166,3 +166,36 @@ uv run --frozen python -m pipeline.omni_access
 ```
 
 Stop on existing resources and review ownership. Keep observer_arn null for no explicit reader grant. Adding an approved observer later requires a reviewed Omni update. Sandbox roles may remain locked. Before applying the separate omni plan review [space activation](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-set-up-omni-for-a-single-account.html), regional telemetry visibility, backfill, shared cost coverage and retirement. The junior budget does not cover Demo=shared.
+
+## Stage 4 Junior access
+
+Use the verified primary region for the access stack. The generator checks the live foundation against its private inventory and pins each permission set to one exact role ARN. Run in the main checkout.
+
+```sh
+export SSO_REGION=us-east-1
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-foundation.config"
+uv run --frozen python -m pipeline.junior_access prepare --primary-region "$SSO_REGION"
+uv run --frozen cfn-lint -t .release/junior-deploy.local.yaml -r "$SSO_REGION"
+```
+
+An administrator uploads the private generated file as connect-acxd-junior-access in the primary region. Expect two permission sets and two USER assignments. With an administrator profile in the appropriate AWS config the equivalent review path is
+
+```sh
+aws cloudformation deploy --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --stack-name connect-acxd-junior-access --template-file .release/junior-deploy.local.yaml \
+  --no-execute-changeset
+# Review both role targets and both assignments before executing.
+aws cloudformation execute-change-set --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --change-set-name "$CHANGE_SET_ARN"
+```
+
+This personal demo uses one MFA user for both roles. The user must explicitly review and approve each execution digest. IAM separates the sessions but cannot enforce a second person. Keep the assignment inventory with this shared access stack. Sessions last one hour. Remove assignments when retiring access and restore LOCKED foundation trust before removing the last assignment.
+
+After CREATE_COMPLETE run
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-junior.config"
+uv run --frozen python -m pipeline.junior_access check --primary-region "$SSO_REGION"
+```
+
+If login expired, use aws sso login --profile connect-acxd-junior-planner-entry and retry. The check derives the [Identity Center role paths](https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html) from STS and writes a proposed private target only. Review the two exact principals. Use the foundation profile for a reviewed bootstrap update with that target. Recheck trust after assignment replacement. Verify both chained profiles before planning. Supply the approved UTC expiry in the private target, retain the deployed Omni observer setting, and validate with --stage junior. Use connect-acxd-junior-planner for plan and connect-acxd-junior-approver for approved apply. Neither profile can delete a stack. Use a separate authorised cleanup role on retirement.

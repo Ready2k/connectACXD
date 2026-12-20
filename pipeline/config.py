@@ -69,6 +69,8 @@ def validate(c, *, allow_expired=False, stage=None):
     expires = datetime.fromisoformat(c["expires_utc"])
     require(allow_expired or expires > datetime.now(timezone.utc), "Expired sandbox")
     for role in ("planner_arn", "approver_arn", "observer_arn"):
+        if role == "observer_arn" and stage == "junior" and c[role] is None:
+            continue  # A locked Omni reader grants no visibility to the sandbox.
         matches(role, f"arn:aws:iam::{c['account']}:role/[a-zA-Z0-9_+=,.@/-]+")
     require(c["planner_arn"] != c["approver_arn"], "Separate plan and approval roles")
     if c["workspace_id"] is not None:
