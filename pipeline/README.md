@@ -342,3 +342,7 @@ This checks read access only. Keep AI processing and publication disabled pendin
 #### Unpublished Designer draft
 
 Use the draft identity above and run `uv run --frozen python -m pipeline.release draft-plan --target .release/target.local.json`. Review the source, empty workspace, two creates and digest. After independent approval replace draft-plan with draft-apply and append `--approval "$APPROVED_DIGEST"`. This creates a flow and application only. No builds, publication, inference, real data or calls. The prompt is a proposed behaviour. Test before any activation. A partial create stops processing. Compare the private inventory and actual workspace before recovery. An authorised workspace administrator can remove only the confirmed owned unpublished application and then its flow. Preserve evidence and never retry a timed-out create blindly.
+
+#### Voice reservations (offline only)
+
+`pipeline.voice_meter.reserve` tests a single DynamoDB transaction for UTC portfolio and Junior monthly allowances, a daily call count, one time-limited lease and replay protection. The test amounts are fixtures. No meter is provisioned. Before wiring a caller, authenticate the phone session, verify the isolated flow, supply server-side pricing and pre-funded limits, and enforce disconnect before lease expiry. Fail closed on any exception. Reconcile reservations including ambiguous writes and prevent monthly resets from bypassing in-flight usage. A lease cannot terminate a call or cap AWS billing.
