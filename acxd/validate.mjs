@@ -9,10 +9,12 @@ import {
 const load = file => JSON.parse(readFileSync(new URL(file, import.meta.url)));
 const flow = load('welcome.json');
 const application = load('application.json');
-// Conservative local identifier convention for Designer draft creation.
-const flowIdPattern = /^[A-Za-z][A-Za-z0-9]*$/;
+// Designer audit validation for the underlying intentId accepts ASCII letters only.
+const flowIdPattern = /^[A-Za-z]+$/;
 assert.match(flow.flowId, flowIdPattern);
-assert.doesNotMatch('junior-sandbox-welcome', flowIdPattern);
+for (const invalid of ['junior-sandbox-welcome', 'Junior8', 'Junior_Accounts', '']) {
+  assert.doesNotMatch(invalid, flowIdPattern);
+}
 assert(Object.values(LanguageCode).includes(flow.mainLanguageCode));
 assert.equal(application.settings.languageCode, flow.mainLanguageCode);
 assert.deepEqual(application.flows, [{flowId: flow.flowId}]);
