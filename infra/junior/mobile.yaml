@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Private Junior mobile walkthrough and document check adapter
+Parameters:
+  InstanceArn:
+    Type: String
+    AllowedPattern: 'arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}'
+  ExpiresAt:
+    Type: String
+    AllowedPattern: '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+Resources:
+  Mobile:
+    Type: AWS::Lambda::Function
+    Properties:
+      FunctionName: connect-demos-junior-mobile
+      Role: !Sub 'arn:aws:iam::${AWS::AccountId}:role/connect-acxd/mobile/ConnectACXDJuniorMobileRuntime'
+      Runtime: python3.13
+      Handler: index.handler
+      MemorySize: 128
+      Timeout: 10
+      ReservedConcurrentExecutions: 2
+      LoggingConfig:
+        LogGroup: /connect-demos/connect-demos-junior-accounts-sandbox/events
+      Environment:
+        Variables:
+          EXPIRES_AT: !Ref ExpiresAt
+      Code:
+        ZipFile: |
+          import json
+          import os
+          from datetime import datetime, timezone
+          import boto3
+          from botocore.config import Config
+
+          HTML = "__MOBILE_PAGE__"
+
+          def handler(event, context):
+              if datetime.now(timezone.utc) >= datetime.fromisoformat(os.environ["EXPIRES_AT"]):
+                  return {"error": "expired"}
+              if event == {"page": "home"}:
+                  return {"html": HTML}
+              if (not isinstance(event, dict) or set(event) != {"fixture"}
+                      or event["fixture"] not in ("cropped", "old", "other", "matching")):
+                  return {"error": "invalid"}
+              api = boto3.client("lambda", config=Config(connect_timeout=2, read_timeout=5,
+                                 retries={"total_max_attempts": 1}))
+              result = api.invoke(FunctionName="connect-demos-junior-document-rules",
+                                  Payload=json.dumps(event).encode())
+              if "FunctionError" in result:
+                  return {"error": "unavailable"}
+              data = json.load(result["Payload"])
+              if (data.get("policy") != "v1" or not isinstance(data.get("message"), str)
+                      or data.get("outcome") not in ("retake", "replace", "review", "address_complete")):
+                  return {"error": "unavailable"}
+              print(json.dumps({"event": "junior.mobile", "outcome": data["outcome"]}))
+              return {key: data[key] for key in ("policy", "message", "outcome")}
+Outputs:
+  ProtectedInstance: {Value: !Ref InstanceArn}
+  MobileArn: {Value: !GetAtt Mobile.Arn}

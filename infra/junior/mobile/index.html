@@ -1,0 +1,116 @@
+<!doctype html>
+<html lang="en-GB"><head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprig · Junior account</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e1e9e4;color:#103934;font:16px/1.45 system-ui,sans-serif}
+main{max-width:460px;margin:auto;background:#fcfcf6;min-height:100dvh;padding:24px;box-shadow:0 15px 60px #15362f16}
+header,.line,.choice,.bar{display:flex;align-items:center;justify-content:space-between;gap:12px}
+header{margin-bottom:26px}strong{font-size:25px;letter-spacing:-1.2px}svg{vertical-align:middle}
+small,.label{font-size:11px;font-weight:750;text-transform:uppercase;letter-spacing:1.5px}
+small{background:#e8ede5;border-radius:30px;padding:6px 11px;letter-spacing:1px}
+h1{font-size:clamp(31px,8.3vw,39px);line-height:1.08;letter-spacing:-1.6px;margin:13px 0;font-weight:680;text-wrap:balance}
+h1:focus{outline:none}p{color:#46625c;margin:10px 0 20px}button{font:inherit;font-weight:650;border:none;cursor:pointer;background:#103934;color:white;padding:16px;border-radius:16px;width:100%;margin:6px 0;min-height:48px}
+button:hover{filter:brightness(1.13)}button:focus-visible{outline:3px solid #a95311;outline-offset:2px}
+button:disabled{opacity:.6}.ghost{background:transparent;color:#175f54;font-size:14px;margin:0}
+.hero{background:#d5eadd;border-radius:24px;margin:18px 0 24px;overflow:hidden}
+.hero svg{width:100%;display:block}.line{justify-content:start;border-bottom:1px solid #dde5da;padding:13px 0}
+.line:last-child{border:none}.num{background:#e3efe5;color:#15594c;border-radius:50%;width:34px;height:34px;display:grid;place-items:center;font-weight:bold;flex:none}
+.sub{font-size:14px;color:#516762;font-weight:400;display:block}.choice{text-align:left;background:white;color:inherit;border:1.5px solid #cbd9cf}
+.choice:hover,.choice[aria-pressed=true]{border-color:#11735e;background:#edf5ed;filter:none}
+.choice:after{content:'›';font-size:24px}.choice[aria-pressed=true]:after{content:'✓'}
+.bar{gap:6px;margin-bottom:26px}.bar i{height:5px;flex:1;background:#dce5dc;border-radius:4px}.bar .on{background:#13785f}
+.note{border-radius:16px;padding:17px;background:#e2efdf;margin:18px 0}.note p{margin:6px 0}
+footer{font-size:12px;text-align:center;color:#546b64;margin:16px 0 0}
+@media(min-width:550px){main{margin:24px auto;border-radius:32px;min-height:0;padding:30px}}
+</style></head>
+<body><main><header><strong><svg width="33" height="33" viewBox="0 0 34 34" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#103934"/><path d="M15 26Q16 5 26 7Q27 16 17 17M15 22Q4 20 6 11Q16 12 15 22" fill="#cefa79"/></svg> Sprig</strong><small>Junior demo</small></header>
+<section id="screen"></section><footer>Fictional bank · Sample data only</footer></main>
+<script>
+const root=document.querySelector('#screen')
+const colours={Mint:'#b6efb4',Lilac:'#d5c7ff',Peach:'#ffba97'}
+let shade='Mint',run=0
+function art(){
+ return `<div class="hero"><svg viewBox="0 0 360 176" role="img" aria-label="${shade} Sprig Junior card with a sunrise over rolling hills">
+ <circle cx="300" cy="40" r="26" fill="#ffcc68"/><path fill="#95c9ae" d="M0 96Q65 44 137 106T360 76V176H0Z"/>
+ <path d="M0 132Q91 90 180 136T360 99V176H0Z" fill="#40917b"/>
+ <g transform="translate(72 23) rotate(-8 108 65)"><rect y="6" width="216" height="132" rx="16" fill="#12352e" opacity=".2"/>
+ <rect width="216" height="132" rx="16" fill="${colours[shade]}"/>
+ <g fill="#103934" font-family="system-ui"><text x="16" y="31" font-size="20" font-weight="800">Sprig</text><text x="152" y="28" font-size="10" letter-spacing="2">JUNIOR</text></g>
+ <rect x="17" y="51" width="30" height="22" rx="5" fill="#fff6d0" stroke="#a89a61"/><path d="M17 62H47M26 51V73M38 51V73" stroke="#a89a61"/>
+ <circle cx="155" cy="81" r="28" fill="#fff9da"/><path fill="#2e876e" d="M0 90Q58 60 118 99T216 69V116Q216 132 200 132H16Q0 132 0 116Z"/>
+ <path fill="#124940" d="M0 116Q70 126 133 94T216 106V116Q216 132 200 132H16Q0 132 0 116Z"/>
+ <path d="M148 52l5 4 6-7m11 11 5 4 6-7" stroke="#10483d" stroke-width="2" fill="none"/></g>
+ <path fill="#d4fb82" d="M32 42q12 0 12-15 0 15 12 15-12 0-12 15 0-15-12-15M306 126q14 0 14-17 0 17 14 17-14 0-14 17 0-17-14-17"/></svg></div>`
+}
+function page(step,title,copy){
+ run++
+ root.innerHTML=(step?'<div class="bar">'+[1,2,3].map(n=>'<i class="'+(n<=step?'on':'')+'"></i>').join('')+'</div>':'')+
+ '<div class="label">'+(step?['','01 / Parent','02 / Child','03 / Parent'][step]:'Junior account')+'</div><h1 tabindex="-1">'+title+'</h1><p>'+copy+'</p>'
+ root.querySelector('h1').focus({preventScroll:true});window.scrollTo(0,0)
+}
+function add(html){root.insertAdjacentHTML('beforeend',html)}
+function button(text,act,style=''){
+ const b=document.createElement('button');b.className=style;b.innerHTML='<span>'+text+'</span>';b.onclick=act;root.append(b);return b
+}
+function row(n,title,desc){add('<div class="line"><span class="num">'+n+'</span><div><b>'+title+'</b><span class="sub">'+desc+'</span></div></div>')}
+function reset(){button('Start over',home,'ghost')}
+function home(){
+ shade='Mint'
+ page(0,'One phone, two of you.','Explore a Junior account together. Have your child nearby for their turn.')
+ add(art())
+ row(1,'Your turn','Check a sample bill for proof of address.')
+ row(2,'Their turn','Pass the phone and pick a card colour.')
+ row(3,'Review together','See what’s ready and what’s still needed.')
+ add('<div style="height:14px"></div>')
+ button('Get started &nbsp; →',bills)
+}
+function bills(){
+ page(1,'Check your address','Choose a sample utility bill in your name, at your address and issued within 90 days.')
+ for(const [id,title,desc] of [['cropped','Cropped bill','Top of the page missing'],['old','Older bill','Issued 91 days ago'],['other','Different name','Issued to another person'],['matching','Matching bill','Issued 90 days ago']])
+ button(title+'<span class="sub">'+desc+'</span>',()=>check(id),'choice')
+ reset()
+}
+async function check(fixture){
+ page(1,'Checking the sample…','We’re checking the name, address and issue date.')
+ const id=run
+ try{
+ const r=await fetch('/check',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({fixture}),signal:AbortSignal.timeout(12000)})
+ if(!r.ok)throw Error()
+ const data=await r.json()
+ if(id!==run)return
+ const title={retake:'Include the full page',replace:'Try a newer bill',review:'Check the name',address_complete:'Address checked'}[data.outcome]
+ if(!title||data.policy!=='v1')throw Error()
+ page(1,title,'');root.querySelector('p').textContent=data.message
+ if(data.outcome==='address_complete'){
+ add('<div class="note"><b>Ready to pass the phone?</b><p>Your child will only see the card choices. No bill details will appear.</p></div>')
+ button('Switch to child view →',child)
+ }else button('Choose another sample',bills)
+ reset()
+ }catch{if(id===run){page(1,'We couldn’t check that','No decision was made. Try again or ask the demo host for help.');button('Try again',bills)}}
+}
+function child(){
+ page(2,'Pick your card','Choose your favourite colour. You can change your mind or stop at any time.')
+ add(art())
+ for(const [name,colour] of Object.entries(colours)){
+ const b=button('<span style="display:inline-block;border-radius:50%;width:18px;height:18px;vertical-align:middle;background:'+colour+'"></span> &nbsp;'+name,()=>{shade=name;child()},'choice')
+ b.setAttribute('aria-pressed',name===shade)
+ }
+ button('I’m happy with this colour',handoff)
+ button('Stop and ask for help',()=>{page(2,'Let’s take a break','Pass the phone back to your grown-up. Nothing has been submitted.');reset()},'ghost')
+}
+function handoff(){
+ page(2,'Back to your grown-up','Please pass the phone back so they can review your choice.')
+ button('Parent demo · Review choices',review)
+ reset()
+}
+function review(){
+ page(3,'Your Junior checklist','Here’s what you tried together.')
+ row('✓','Address evidence','Sample bill accepted')
+ row('✓','Card choice',shade)
+ row('…','Identity and authority','Still needed before applying')
+ add('<div class="note">Demo complete. No application was submitted and no account was opened.</div>')
+ reset()
+}
+home()
+</script></body></html>

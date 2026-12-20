@@ -1,4 +1,4 @@
-"""Generate Stage 5 access from the deployed Junior sandbox and verify SSO profiles."""
+"""Generate Stage 5 or 6 access from the deployed Junior sandbox and verify SSO profiles."""
 import argparse
 from configparser import ConfigParser
 import json
@@ -17,12 +17,14 @@ CONFIG = Path.home() / ".aws" / "connect-acxd-app.config"
 LABELS = ("Planner", "Approver", "Tester")
 
 
-def prepare(c, primary):
+def prepare(c, primary, stage="app"):
+    path = CONFIG.with_name(f"connect-acxd-{stage}.config")
+    previous_stage = "app" if stage == "mobile" else "junior"
     require(re.fullmatch(r"[a-z]{2}(-[a-z]+)+-[0-9]+", primary), "Invalid primary region")
-    session = boto3.Session(profile_name="connect-acxd-junior-planner", region_name=c["region"])
-    _, deps = preflight(lambda service: session.client(service, config=SETTINGS), c, "app")
-    record = json.loads((ROOT / "junior-verified.local.json").read_text())
-    require(record["stack"] == deps["junior"]["id"] and record["expires"] == c["expires_utc"],
+    session = boto3.Session(profile_name=f"connect-acxd-{previous_stage}-planner", region_name=c["region"])
+    _, deps = preflight(lambda service: session.client(service, config=SETTINGS), c, stage)
+    record = json.loads((ROOT / f"{previous_stage}-verified.local.json").read_text())
+    require(record["stack"] == deps[previous_stage]["id"] and record["expires"] == c["expires_utc"],
             "Sandbox inventory mismatch")
     params = {p["ParameterKey"]: p["ParameterValue"]
               for p in json.loads((ROOT / "discovery.local.json").read_text())}
@@ -31,7 +33,7 @@ def prepare(c, primary):
     params.update(PrimaryRegion=primary, Owner=c["owner"], CostCenter=c["cost_center"],
                   InstanceArn=c["instance"], ExpiresAt=c["expires_utc"],
                   ArtifactBucket=deps["bootstrap"]["outputs"]["ArtifactBucket"])
-    template = Path("infra/access/app-deploy.yaml").read_text()
+    template = Path(f"infra/access/{stage}-deploy.yaml").read_text()
     for key, value in params.items():
         marker = f"  {key}:\n    Type: String\n"
         require(template.count(marker) == 1, "Unknown template parameter")
@@ -44,37 +46,39 @@ def prepare(c, primary):
     section = "sso-session " + profile["sso_session"]
     config[section] = dict(source[section])
     for label in LABELS:
-        config["profile connect-acxd-app-" + label.lower()] = dict(
+        config[f"profile connect-acxd-{stage}-" + label.lower()] = dict(
             sso_session=profile["sso_session"], sso_account_id=c["account"],
-            sso_role_name="ConnectACXDJuniorApp" + label, region=c["region"])
-    if CONFIG.exists():
+            sso_role_name="ConnectACXDJunior" + stage.title() + label, region=c["region"])
+    if path.exists():
         previous = ConfigParser(interpolation=None)
-        previous.read(CONFIG)
+        previous.read(path)
         require(previous == config, "Existing application profile differs")
     else:
-        with CONFIG.open("x") as stream:
+        with path.open("x") as stream:
             config.write(stream)
-    (ROOT / "app-deploy.local.yaml").write_text(template)
+    (ROOT / f"{stage}-deploy.local.yaml").write_text(template)
 
 
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("operation", choices=["prepare", "check"])
     parser.add_argument("--primary-region", default="")
+    parser.add_argument("--stage", choices=("app", "mobile"), default="app")
     args = parser.parse_args()
+    stage = args.stage
     os.umask(0o077)
     c = json.loads((ROOT / "target.local.json").read_text())
-    validate(c, stage="app")
+    validate(c, stage=stage)
     if args.operation == "prepare":
-        prepare(c, args.primary_region)
+        prepare(c, args.primary_region, stage)
         return
     for label in LABELS:
-        session = boto3.Session(profile_name="connect-acxd-app-" + label.lower(), region_name=c["region"])
+        session = boto3.Session(profile_name=f"connect-acxd-{stage}-" + label.lower(), region_name=c["region"])
         arn = session.client("sts", config=SETTINGS).get_caller_identity()["Arn"]
-        prefix = f"arn:aws:sts::{c['account']}:assumed-role/AWSReservedSSO_ConnectACXDJuniorApp{label}_"
+        prefix = f"arn:aws:sts::{c['account']}:assumed-role/AWSReservedSSO_ConnectACXDJunior{stage.title()}{label}_"
         require(re.fullmatch(re.escape(prefix) + r"[a-f0-9]{16}/[^/]+", arn), "Unexpected app identity")
         if label != "Tester":
-            preflight(lambda service: session.client(service, config=SETTINGS), c, "app")
+            preflight(lambda service: session.client(service, config=SETTINGS), c, stage)
         print(label, "identity verified")
 
 

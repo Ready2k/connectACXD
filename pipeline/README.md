@@ -240,3 +240,25 @@ uv run --frozen python -m pipeline.app_smoke
 ```
 
 Before execution check regional Lambda concurrency headroom for two reserved executions. Four synchronous calls at 128 MiB and three seconds each allow at most 1.5 GB-seconds of configured handler time per smoke run, plus requests and log charges. Check current regional pricing and budget headroom before testing. Reserved concurrency limits parallelism, not total invocations. Do not enable public traffic. Review the prior template for rollback. At expiry the permission sets stop deployment writes and test invocations. Read-only checks remain. Remove the app stack with authorised cleanup credentials before removing the service roles and sandbox. Expiry does not schedule deletion.
+
+## Stage 6 private mobile walkthrough
+
+The first mobile slice uses one private Lambda for the page and the adapter to Stage 5. It has no URL, database, sign-in or account opening. The parent handoff is a simulation. Keep real inputs out. The local operator relay binds only 127.0.0.1:8765, checks host, origin and fixture ID, and permits 40 AWS calls per process. Restarting resets that allowance. This is for supervised tests only. Physical phone access, production authentication, contacts and a shared usage meter remain separate work.
+
+From the main checkout prepare the private access template using the app planner. Use an administrator in the Identity Center primary region to install connect-acxd-mobile-access following Stage 5 with mobile-deploy.local.yaml. Review three user assignments, three one-hour permission sets and two service roles. The runtime can invoke only the document rules and write to the sandbox event log. Track the assignments against this stack and its expiry. Remove the mobile stack before its access stack and Stage 5 dependencies.
+
+```sh
+AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-app.config" uv run --frozen python -m pipeline.app_access prepare --stage mobile --primary-region us-east-1
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-mobile.config"
+uv run --frozen python -m pipeline.app_access check --stage mobile
+export TARGET="$PWD/.release/target.local.json" STAGE=mobile
+# In the clean worktree, use pipeline.release to embed the HTML in the template.
+AWS_PROFILE=connect-acxd-mobile-planner make plan
+# Only after explicit review and approval
+AWS_PROFILE=connect-acxd-mobile-approver APPROVAL="$APPROVED_DIGEST" make apply
+AWS_PROFILE=connect-acxd-mobile-planner make plan
+# Return to main checkout for the preview
+uv run --frozen python -m pipeline.mobile_preview --deployed
+```
+
+Before deployment use the Stage 5 config and omit --deployed to test local HTML against live synthetic rules. Open http://127.0.0.1:8765 in Chrome. After deployment the relay verifies the served page matches source before rendering and routes checks through mobile. Test all four fixtures, colour selection, stop, parent review and reset. Check the outcome logs separately. Stop the relay with Ctrl+C. The mobile function reserves two executions, with 128 MiB and a ten-second timeout. A 40-call relay run allows up to 50 GB-seconds of mobile handler time and 15 GB-seconds of rules handler time, plus request and logging charges. The existing Junior budget covers tagged spend only. Check actual costs, capacity and service quotas before release. Expiry blocks tests and deployment writes but requires separate cleanup. Roll back by planning a reviewed previous release.

@@ -10,6 +10,7 @@ STACKS = {
     "omni": ("connect-demos-omni", "infra/foundation/omni.yaml"),
     "junior": ("connect-demos-junior-accounts-sandbox", "infra/junior/sandbox.yaml"),
     "app": ("connect-demos-junior-app", "infra/junior/app.yaml"),
+    "mobile": ("connect-demos-junior-mobile", "infra/junior/mobile.yaml"),
 }
 UUID = r"[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}"
 
@@ -70,7 +71,7 @@ def validate(c, *, allow_expired=False, stage=None):
     expires = datetime.fromisoformat(c["expires_utc"])
     require(allow_expired or expires > datetime.now(timezone.utc), "Expired sandbox")
     for role in ("planner_arn", "approver_arn", "observer_arn"):
-        if role == "observer_arn" and stage in ("junior", "app") and c[role] is None:
+        if role == "observer_arn" and stage in ("junior", "app", "mobile") and c[role] is None:
             continue  # A locked Omni reader grants no visibility to the sandbox.
         matches(role, f"arn:aws:iam::{c['account']}:role/[a-zA-Z0-9_+=,.@/-]+")
     require(c["planner_arn"] != c["approver_arn"], "Separate plan and approval roles")
@@ -90,6 +91,8 @@ def spec(c, stage):
     )
     if stage == "junior":
         tags.update(Environment="sandbox", ExpiresAt=c["expires_utc"], Component="onboarding")
+    elif stage == "mobile":
+        tags.update(Environment="sandbox", ExpiresAt=c["expires_utc"], Component="mobile")
     elif stage == "app":
         tags.update(Environment="sandbox", ExpiresAt=c["expires_utc"], Component="document-rules")
     elif stage == "omni":
@@ -112,6 +115,7 @@ def spec(c, stage):
         ),
         "omni": dict(ObserverRoleArn=c["observer_arn"] or "LOCKED"),
         "junior": dict(InstanceArn=c["instance"]),
+        "mobile": dict(InstanceArn=c["instance"], ExpiresAt=c["expires_utc"]),
         "app": dict(InstanceArn=c["instance"], ExpiresAt=c["expires_utc"]),
     }
     return tags, params[stage]

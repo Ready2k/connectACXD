@@ -147,6 +147,17 @@ def review(change, fingerprint):
     ]
 
 
+def template_body(stage):
+    text = Path(STACKS[stage][1]).read_text()
+    if stage == "mobile":
+        marker = '"__MOBILE_PAGE__"'
+        require(text.count(marker) == 1, "Missing mobile entry point")
+        page = Path("infra/junior/mobile/index.html").read_text()
+        text = text.replace(marker, json.dumps(page, ensure_ascii=False))
+        require(len(text.encode()) <= 51200, "Inline template too large")
+    return text
+
+
 def plan(cf, c, stage, fingerprint, role):
     name, template = STACKS[stage]
     current = stack(cf, stage)
@@ -161,7 +172,7 @@ def plan(cf, c, stage, fingerprint, role):
         ChangeSetType=action,
         Description=fingerprint,
         ChangeSetName="junior-" + uuid4().hex,
-        TemplateBody=Path(template).read_text(),
+        TemplateBody=template_body(stage),
         Parameters=[dict(ParameterKey=k, ParameterValue=v) for k, v in params.items()],
         Tags=[dict(Key=k, Value=v) for k, v in tags.items()],
     )
@@ -239,7 +250,7 @@ def inventory(cf, c, stage, fingerprint, role):
         stack=current["StackId"],
         resources=sorted(resources, key=lambda r: r["LogicalResourceId"]),
         fingerprint=fingerprint,
-        expires=c["expires_utc"] if stage in ("junior", "app") else None,
+        expires=c["expires_utc"] if stage in ("junior", "app", "mobile") else None,
     )
 
 
@@ -328,6 +339,8 @@ def main():
 
     bootstrap = deps.get("bootstrap", {}).get("outputs", {})
     role = bootstrap["ExecutionRole"] if stage == "junior" else None
+    if stage == "mobile":
+        role = f"arn:aws:iam::{c['account']}:role/connect-acxd/mobile/ConnectACXDJuniorMobileExecution"
     if stage == "app":
         role = f"arn:aws:iam::{c['account']}:role/connect-acxd/app/ConnectACXDJuniorAppExecution"
     fingerprint = f"junior-v1 {stage} {checksum} {digest(c)} {digest(deps)}"
