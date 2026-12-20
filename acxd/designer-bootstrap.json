@@ -1,0 +1,35 @@
+{
+  "profile": "Junior-Designer-Bootstrap",
+  "description": "Junior sandbox Designer administration. Remove after workspace bootstrap.",
+  "section": "Channels and Flows",
+  "permissions": [
+    "Agentic CX designer Access",
+    "Agentic CX designer Admin"
+  ],
+  "assignment": "single-approved-connect-user",
+  "retainExistingProfiles": true,
+  "tags": {
+    "Project": "connect-demos",
+    "Demo": "junior-accounts",
+    "Environment": "sandbox",
+    "Component": "voice",
+    "ManagedBy": "designer-bootstrap-v1"
+  },
+  "targetTags": {
+    "Owner": "owner",
+    "CostCenter": "cost_center",
+    "ExpiresAt": "expires_utc"
+  },
+  "workspace": "Junior Accounts Sandbox",
+  "apiUser": "junior-sandbox-draft",
+  "accountAdmin": false,
+  "workspaceRole": "JuniorSandboxDraft",
+  "actions": [
+    "CreateApplication",
+    "ListApplications",
+    "GetApplication",
+    "CreateFlow",
+    "ListFlows",
+    "GetFlow"
+  ]
+}

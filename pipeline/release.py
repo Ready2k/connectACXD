@@ -314,7 +314,7 @@ def main():
     require(args.target, "Supply --target")
     c = json.loads(args.target.read_text())
     validate(c, allow_expired=args.operation == "destroy",
-             stage=None if args.operation == "probe" else args.stage)
+             stage="voice" if args.operation == "probe" else args.stage)
     if args.operation == "validate":
         print("Target syntax and expiry checked offline")
         return
@@ -338,13 +338,19 @@ def main():
     if args.operation == "probe":
         require(c["workspace_id"], "Set workspace_id to probe ACXD")
         secret = check_stack(stack(cf, stage), c, stage)["SecretArn"]
-        value = client("secretsmanager").get_secret_value(SecretId=secret)["SecretString"]
+        prefix = f"arn:aws:sts::{c['account']}:assumed-role/AWSReservedSSO_ConnectACXDJuniorDesignerDraft_"
+        require(client("sts").get_caller_identity()["Arn"].startswith(prefix), "Unexpected Designer identity")
+        secrets = client("secretsmanager")
+        versions = secrets.describe_secret(SecretId=secret).get("VersionIdsToStages", {})
+        require(any("AWSCURRENT" in labels for labels in versions.values()),
+                "No current Junior workspace credential. Complete first-key provisioning.")
+        value = secrets.get_secret_value(SecretId=secret, VersionStage="AWSCURRENT")["SecretString"]
         subprocess.run(
             ["node", "acxd/probe.mjs", c["region"], c["workspace_id"]],
             input=value,
             text=True,
             check=True,
-            timeout=25,
+            timeout=35,
         )
         return
 

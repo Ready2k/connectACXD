@@ -60,7 +60,7 @@ make plan
 
 ## ACXD and observability boundaries
 
-Follow [AWS first access](https://docs.aws.amazon.com/connect/latest/devguide/acxd-getting-started.html) for a restricted programmatic user. Store its key directly as a raw SecretString in the bootstrap SecretArn. Use a separate temporary probe identity with GetSecretValue on that ARN, DescribeStacks on budget and bootstrap, and DescribeInstance on the target. Set the isolated workspace UUID and run `make probe`. The [pinned SDK](https://docs.aws.amazon.com/connect/latest/devguide/acxd-sdk.html) lists at most one application and prints no results. This checks read access only. Workspace creation, draft acceptance, build and deployment remain untested and disabled.
+Follow [AWS first access](https://docs.aws.amazon.com/connect/latest/devguide/acxd-getting-started.html) for a restricted programmatic user. Store its key directly as a raw SecretString in the bootstrap SecretArn. Use a separate temporary probe identity with GetSecretValue on that ARN, DescribeStacks on budget and bootstrap, and DescribeInstance on the target. Set the isolated workspace UUID and run `make probe`. The [pinned SDK](https://docs.aws.amazon.com/connect/latest/devguide/acxd-sdk.html) lists at most one application and one flow and reports presence only. This checks read access only. Workspace creation, draft acceptance, build and deployment remain untested and disabled.
 
 Review [Omni setup](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-set-up-omni-for-a-single-account.html) and the [operator policy](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/CloudWatchOmniSpaceAccessPolicy.html) before provisioning. The space does not prove log ingestion. Dataset integration, dashboards, alerting and a traced failure rehearsal remain outstanding. The table uses default DynamoDB encryption, on-demand throughput limits and TTL on numeric epoch seconds in `expiresAt`. Future API code must reject expired records immediately. TTL removal is asynchronous. Keep all real documents, biometrics and child data out of the sandbox. Logs expire after seven days.
 
@@ -322,3 +322,19 @@ AWS_PROFILE=connect-acxd-voice-approver APPROVAL="$APPROVED_DIGEST" make apply
 One existing user receives three one-hour roles. Planning and execution are separate sessions with human approval. Tester can inspect the voice stack and tagged flow. No call, microphone, ACXD credential or routing access is granted. The CloudFormation role supports flow creation and rollback, without content edits. Tagging uses required request tags on the instance's contact-flow namespace, so review for exactly one new AudioCheck resource. Reject imports, replacements or changes to existing resources. Verify flow content and tags via DescribeContactFlow before use. This check only plays a greeting then disconnects. No live conversation or billable test is scheduled. At expiry remove the isolated stack with the cleanup identity before the access stack. Expiry conditions on writes do not remove the stacks or disable a published flow.
 
 After deployment run `uv run --frozen python -m pipeline.voice_verify`. The tester reads the stack output and compares the published flow, including its actions and tags, with the local release. This does not exercise the media path. If the Connect home banner only offers Learn more, confirm Designer account access and workspace membership using the [AWS workspace guide](https://docs.aws.amazon.com/connect/latest/adminguide/acxd-accessing-workspace.html). Keep the external instance and shared security profiles unchanged.
+
+#### Stage 8 Designer bootstrap
+
+Use `acxd/designer-bootstrap.json` as the desired configuration for first access. In the Connect security profile editor, expand Channels and Flows in edit mode to see disabled permissions. Create the dedicated profile with only the two named permissions. Preserve the approved user's existing profiles. Verify both the assignment and all eight tags. The shared Admin profile stays unchanged. Refresh Connect, open Discover Agentic CX designer and create the isolated workspace once. Skip invitations. Save its UUID only in the private target. This changes the target fingerprint, so regenerate plans before subsequent releases.
+
+In Designer Admin create the named role with only the six listed actions. Under Users → API access, clear the default Account admin selection and bind the API user to that role in the single workspace. Check the saved assignment. These initial UI steps are manual. A manifest alone does not provision them.
+
+With the voice planner configuration run `uv run --frozen python -m pipeline.designer_access --primary-region us-east-1`. Install the private rendered template as connect-acxd-designer-access in the Identity Center primary region. Confirm the secret has no versions before first issuance. Transfer the single-use display directly into the foundation secret as plaintext, without a JSON wrapper. Never put credentials into commands, source, reports or chat. Revoke any unsuccessful issuance before retrying.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-designer.config"
+export AWS_PROFILE=connect-acxd-designer-draft
+make probe
+```
+
+This checks read access only. Keep AI processing and publication disabled pending approval. The permission set limits secret retrieval by time. The Connect profile and API key require separate removal. Revoke the key in Designer before retiring the reader stack and unassign the dedicated bootstrap profile once an administrator recovery path is confirmed.
