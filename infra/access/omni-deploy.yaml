@@ -1,0 +1,163 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stage 3 - Omni deployment access and CloudWatch service role only
+Parameters:
+  IdentityCenterArn:
+    Type: String
+    AllowedPattern: 'arn:aws:sso:::instance/ssoins-[a-zA-Z0-9-]{16}'
+  UserId:
+    Type: String
+    AllowedPattern: '([0-9a-f]{10}-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  TargetAccount:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+  BudgetStackArn:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:[a-z0-9-]+:[0-9]{12}:stack/connect-demos-junior-budget/[0-9a-f-]{36}'
+  FoundationStackArn:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:[a-z0-9-]+:[0-9]{12}:stack/connect-demos-junior-foundation/[0-9a-f-]{36}'
+  PrimaryRegion:
+    Type: String
+    Description: Confirmed IAM Identity Center primary region
+    AllowedPattern: '[a-z]{2}(-[a-z]+)+-[0-9]+'
+  ConnectRegion:
+    Type: String
+    AllowedValues: [eu-west-2, us-east-1, us-west-2]
+  InstanceArn:
+    Type: String
+    AllowedPattern: 'arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}'
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+Rules:
+  IdentityCenterRegion:
+    Assertions:
+      - Assert: !Equals [!Ref PrimaryRegion, !Ref AWS::Region]
+        AssertDescription: Switch CloudFormation to the IAM Identity Center primary region
+  LocalAccount:
+    Assertions:
+      - Assert: !Equals [!Ref TargetAccount, !Ref AWS::AccountId]
+        AssertDescription: Install in the target account only
+Resources:
+  Operator:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ConnectACXDOmniSpaceOperator
+      Path: /connect-acxd/omni/
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudwatch.amazonaws.com}
+            Action: sts:AssumeRole
+            Condition:
+              StringEquals:
+                aws:SourceAccount: !Ref AWS::AccountId
+      ManagedPolicyArns: ['arn:aws:iam::aws:policy/CloudWatchOmniSpaceAccessPolicy']
+      PermissionsBoundary: arn:aws:iam::aws:policy/CloudWatchOmniSpaceAccessPolicy
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: shared}
+        - {Key: Environment, Value: shared}
+        - {Key: Component, Value: omni}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+  OmniDeploy:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDOmniDeploy
+      Description: Deploy shared Omni via CloudFormation
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: connect:DescribeInstance
+            Resource: !Ref InstanceArn
+          - Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource: [!Ref BudgetStackArn, !Ref FoundationStackArn]
+          - Effect: Allow
+            Action:
+              - cloudformation:DescribeStacks
+              - cloudformation:DescribeStackEvents
+              - cloudformation:ListStackResources
+              - cloudformation:CreateChangeSet
+              - cloudformation:DescribeChangeSet
+              - cloudformation:ExecuteChangeSet
+            Resource: !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-omni/*'
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !GetAtt Operator.Arn
+            Condition:
+              StringEquals:
+                iam:PassedToService: cloudwatch.amazonaws.com
+                aws:CalledViaLast: cloudformation.amazonaws.com
+          # List and create actions do not support resource ARNs.
+          - Effect: Allow
+            Action: [cloudwatch:ListDomains, cloudwatch:ListSpaces]
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref ConnectRegion
+          - Effect: Allow
+            Action: [cloudwatch:CreateDomain, cloudwatch:CreateSpace, cloudwatch:CreateAccessGrant]
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref ConnectRegion
+                aws:CalledViaLast: cloudformation.amazonaws.com
+          - Effect: Allow
+            Action:
+              - cloudwatch:GetDomain
+              - cloudwatch:GetSpace
+              - cloudwatch:GetAccessGrant
+              - cloudwatch:ListTagsForResource
+              - cloudwatch:TagResource
+            Resource:
+              - !Sub 'arn:aws:cloudwatch:${ConnectRegion}:${TargetAccount}:domain/*'
+              - !Sub 'arn:aws:cloudwatch:${ConnectRegion}:${TargetAccount}:space/*'
+              - !Sub 'arn:aws:cloudwatch:${ConnectRegion}:${TargetAccount}:access-grant/*'
+            Condition:
+              StringEquals:
+                aws:CalledViaLast: cloudformation.amazonaws.com
+          # Permit updates and rollback only on the shared Omni resources.
+          - Effect: Allow
+            Action:
+              - cloudwatch:UpdateDomain
+              - cloudwatch:UpdateSpace
+              - cloudwatch:DeleteDomain
+              - cloudwatch:DeleteSpace
+              - cloudwatch:DeleteAccessGrant
+              - cloudwatch:UntagResource
+            Resource:
+              - !Sub 'arn:aws:cloudwatch:${ConnectRegion}:${TargetAccount}:domain/*'
+              - !Sub 'arn:aws:cloudwatch:${ConnectRegion}:${TargetAccount}:space/*'
+              - !Sub 'arn:aws:cloudwatch:${ConnectRegion}:${TargetAccount}:access-grant/*'
+            Condition:
+              StringEquals:
+                aws:CalledViaLast: cloudformation.amazonaws.com
+                aws:ResourceTag/Project: connect-demos
+                aws:ResourceTag/Component: omni
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: shared}
+        - {Key: Environment, Value: shared}
+        - {Key: Component, Value: omni}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+  Assignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt OmniDeploy.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount

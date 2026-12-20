@@ -52,6 +52,11 @@ def validate(c, *, allow_expired=False, stage=None):
     # A shared billing stack outlives the sandbox and grants no deployment access.
     if stage == "budget":
         return
+    if stage == "omni":
+        validate(c, stage="bootstrap")
+        if c["observer_arn"] is not None:
+            matches("observer_arn", f"arn:aws:iam::{c['account']}:role/[a-zA-Z0-9_+=,.@/-]+")
+        return
     # The shared foundation can precede sandbox expiry and Omni onboarding.
     if stage == "bootstrap":
         if c["planner_arn"] is None and c["approver_arn"] is None:
@@ -100,7 +105,7 @@ def spec(c, stage):
             PlannerArn=c["planner_arn"] or "LOCKED",
             ApproverArn=c["approver_arn"] or "LOCKED",
         ),
-        "omni": dict(ObserverRoleArn=c["observer_arn"]),
+        "omni": dict(ObserverRoleArn=c["observer_arn"] or "LOCKED"),
         "junior": dict(InstanceArn=c["instance"]),
     }
     return tags, params[stage]

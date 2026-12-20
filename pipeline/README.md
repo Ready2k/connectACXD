@@ -37,7 +37,7 @@ For Oregon, AWS lists [ACXD](https://docs.aws.amazon.com/connect/latest/admingui
 |---|---|---|
 | budget | Billing owner with scoped stack permissions | [Monthly alerts](../infra/finops/monthly-budget.yaml) for Project and Demo across environments. Confirm cost tag activation and portfolio-wide coverage separately. Alerts do not cap spend. |
 | bootstrap | Authorised foundation operator | [Private, versioned S3 archive, empty Secrets Manager secret and IAM roles](../infra/foundation/bootstrap.yaml). Review trust, execution scope and retention. |
-| omni | Authorised observability operator | [IAM domain, regional space, operator role and READ grant](../infra/foundation/omni.yaml). Initial plan stops on an existing visible domain or space. Review account-wide visibility and potential data costs first. |
+| omni | Authorised observability operator | [IAM domain, regional space and optional READ grant](../infra/foundation/omni.yaml). Initial plan stops on an existing visible domain or space. Review account-wide visibility and potential data costs first. |
 | junior | Assume bootstrap output PlannerRole for plan and DeployerRole for apply | [DynamoDB and CloudWatch Logs](../infra/junior/sandbox.yaml). Only the scoped ExecutionRole manages the table and log group. The existing Connect instance remains external. |
 
 Harness or any runner can execute these commands. Lock the account and instance across plan, review and apply. Use a protected environment with a separate reviewer. Only run trusted commits. Repeat for each row, switching temporary identities as indicated.
@@ -132,4 +132,37 @@ aws sts get-caller-identity
 
 Check the target account and AWSReservedSSO_ConnectACXDFoundationDeploy_ role before bootstrap. This trusted operator controls role trust and inline policies under the reserved /connect-acxd/junior/ path via CloudFormation. Keep unrelated roles outside it. The boundary caps combined sandbox rights. Review trust and separation on every change. Bucket and execution role patterns accommodate generated suffixes. DescribeLogGroups requires a wildcard. Inventory the untagged managed policy and assignment under the access stack and its shared owner. Remove the assignment via template update when work ends. Keep the boundary until all dependent roles are retired. The one-hour session does not expire the assignment.
 
-For the initial shared bootstrap, leave both planner_arn and approver_arn null until separate CI principals are approved. Both trust policies deny assumption in this mode. Review the change set and retained storage costs before applying. Supply both distinct ARNs in a reviewed bootstrap update to enable release access. Set observer_arn and the sandbox expiry before Omni and sandbox plans. Keep the bootstrap target unchanged between plan, apply and verify.
+For the initial shared bootstrap, leave both planner_arn and approver_arn null until separate CI principals are approved. Both trust policies deny assumption in this mode. Review the change set and retained storage costs before applying. Supply both distinct ARNs in a reviewed bootstrap update to enable release access. Set observer_arn and the sandbox expiry before the junior sandbox plan. Keep the bootstrap target unchanged between plan, apply and verify.
+
+## Stage 3 CloudWatch Omni access
+
+Use the same account as the verified foundation. Run from the main checkout with the private Stage 1 and 2 receipts. Use the confirmed Identity Center primary region for the access stack and keep ConnectRegion in the workload region.
+
+```sh
+export SSO_REGION=us-east-1
+uv run --frozen python -m pipeline.budget_access --omni --primary-region "$SSO_REGION"
+uv run --frozen cfn-lint -t .release/omni-deploy.local.yaml -r "$SSO_REGION"
+```
+
+An administrator uploads the private file in CloudFormation as connect-acxd-omni-access and acknowledges named IAM resources. Alternatively use temporary administrator credentials and review the three additions before execution.
+
+```sh
+aws cloudformation deploy --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --stack-name connect-acxd-omni-access --capabilities CAPABILITY_NAMED_IAM \
+  --template-file .release/omni-deploy.local.yaml --no-execute-changeset
+aws cloudformation execute-change-set --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --change-set-name "$CHANGE_SET_ARN"
+```
+
+The stack owns the one-hour ConnectACXDOmniDeploy permission set, its user assignment and the CloudWatch service role. Review the broad [AWS managed policy](https://docs.aws.amazon.com/aws-managed-policy/latest/reference/CloudWatchOmniSpaceAccessPolicy.html) attached to the service role. The deployer can pass only this role to CloudWatch via CloudFormation. The [CloudWatch authorization reference](https://docs.aws.amazon.com/service-authorization/latest/reference/list_cloudwatch.html) requires wildcard resources for the two discovery calls and three create actions. Treat the deployer as trusted to manage shared visibility, including creating grants. Track the untagged assignment under this access stack. Retire the assignment via stack update after deployment and keep the operator until its space is retired.
+
+After CREATE_COMPLETE use a dedicated shell and verify the account and AWSReservedSSO_ConnectACXDOmniDeploy_ role.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-omni.config"
+export AWS_PROFILE=connect-acxd-omni
+aws sts get-caller-identity
+uv run --frozen python -m pipeline.omni_access
+```
+
+Stop on existing resources and review ownership. Keep observer_arn null for no explicit reader grant. Adding an approved observer later requires a reviewed Omni update. Sandbox roles may remain locked. Before applying the separate omni plan review [space activation](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-set-up-omni-for-a-single-account.html), regional telemetry visibility, backfill, shared cost coverage and retirement. The junior budget does not cover Demo=shared.

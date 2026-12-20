@@ -3,34 +3,23 @@ Description: Shared single-account CloudWatch Omni foundation. Review regional d
 Parameters:
   ObserverRoleArn:
     Type: String
-    AllowedPattern: 'arn:aws:iam::[0-9]{12}:role/.+'
+    AllowedPattern: '(LOCKED|arn:aws:iam::[0-9]{12}:role/.+)'
+Conditions:
+  HasObserver: !Not [!Equals [!Ref ObserverRoleArn, LOCKED]]
 Resources:
   Domain:
     Type: AWS::CloudWatch::Domain
     Properties:
       Name: !Sub 'connect-demos-${AWS::AccountId}'
       IdentityProviders: [IAM]
-  Operator:
-    Type: AWS::IAM::Role
-    Properties:
-      AssumeRolePolicyDocument:
-        Version: '2012-10-17'
-        Statement:
-          - Effect: Allow
-            Principal: {Service: cloudwatch.amazonaws.com}
-            Action: sts:AssumeRole
-            Condition:
-              StringEquals:
-                aws:SourceAccount: !Ref AWS::AccountId
-      ManagedPolicyArns: ['arn:aws:iam::aws:policy/CloudWatchOmniSpaceAccessPolicy']
-      PermissionsBoundary: arn:aws:iam::aws:policy/CloudWatchOmniSpaceAccessPolicy
   Space:
     Type: AWS::CloudWatch::Space
     Properties:
       DomainId: !GetAtt Domain.DomainId
       Name: !Sub 'connect-demos-${AWS::Region}'
-      DataAccessRoleArn: !GetAtt Operator.Arn
+      DataAccessRoleArn: !Sub 'arn:aws:iam::${AWS::AccountId}:role/connect-acxd/omni/ConnectACXDOmniSpaceOperator'
   Reader:
+    Condition: HasObserver
     Type: AWS::CloudWatch::AccessGrant
     Properties:
       Name: connect-demo-observer

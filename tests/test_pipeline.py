@@ -72,7 +72,11 @@ class Foundation(unittest.TestCase):
             self.assertEqual(condition, "ReleaseLocked")
             self.assertEqual(locked, dict(Effect="Deny", Principal={"AWS": "*"}, Action="sts:AssumeRole"))
             self.assertEqual(active["Effect"], "Allow")
-        for stage in (None, "omni", "junior"):
+        validate(c, stage="omni")
+        self.assertEqual(spec(c, "omni")[1]["ObserverRoleArn"], "LOCKED")
+        with self.assertRaises(ValueError):
+            validate(dict(c, observer_arn="arn:aws:iam::111111111111:role/other"), stage="omni")
+        for stage in (None, "junior"):
             with self.assertRaises(ValueError):
                 validate(c, stage=stage)
         for field, value in [("customer_full_confirmed", False), ("alert_email", None),

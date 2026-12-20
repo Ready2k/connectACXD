@@ -22,7 +22,7 @@ def inputs():
     return c, arn
 
 
-def prepare(*, foundation=False, primary_region=None):
+def prepare(*, foundation=False, omni=False, primary_region=None):
     os.umask(0o077)
     c, arn = inputs()
     params = {p["ParameterKey"]: p["ParameterValue"]
@@ -31,7 +31,8 @@ def prepare(*, foundation=False, primary_region=None):
             "Discovery target mismatch")
     params.update(BudgetStackArn=arn, Owner=c["owner"], CostCenter=c["cost_center"])
     name, deploy, role, path = "budget", DEPLOY, ROLE, CONFIG
-    if foundation:
+    require(not (foundation and omni), "Choose one access stack")
+    if foundation or omni:
         import re
 
         require(primary_region and re.fullmatch(r"[a-z]{2}(-[a-z]+)+-[0-9]+", primary_region),
@@ -42,9 +43,14 @@ def prepare(*, foundation=False, primary_region=None):
                 "Expected verified budget")
         params["ConnectRegion"] = c["region"]
         params["InstanceArn"] = c["instance"]
-        name = "foundation"
-        deploy = "connect-acxd-foundation"
-        role = "ConnectACXDFoundationDeploy"
+        if omni:
+            stack = json.loads((ROOT / "bootstrap-verified.local.json").read_text())["stack"]
+            prefix = f"arn:aws:cloudformation:{c['region']}:{c['account']}:stack/{STACKS['bootstrap'][0]}/"
+            require(stack.startswith(prefix), "Foundation target mismatch")
+            params["FoundationStackArn"] = stack
+        name = "omni" if omni else "foundation"
+        deploy = "connect-acxd-" + name
+        role = "ConnectACXD" + name.title() + "Deploy"
         path = CONFIG.with_name(deploy + ".config")
     template = Path(f"infra/access/{name}-deploy.yaml").read_text()
     for key, value in params.items():
@@ -75,7 +81,9 @@ if __name__ == "__main__":
     import argparse
 
     parser = argparse.ArgumentParser()
-    parser.add_argument("--foundation", action="store_true")
+    stage = parser.add_mutually_exclusive_group()
+    stage.add_argument("--foundation", action="store_true")
+    stage.add_argument("--omni", action="store_true")
     parser.add_argument("--primary-region", default=os.getenv("SSO_REGION"))
     args = parser.parse_args()
-    prepare(foundation=args.foundation, primary_region=args.primary_region)
+    prepare(foundation=args.foundation, omni=args.omni, primary_region=args.primary_region)
