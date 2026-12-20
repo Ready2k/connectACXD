@@ -12,7 +12,7 @@ test:
 
 lint:
 	uv lock --check
-	uv run --frozen cfn-lint -t infra/*/*.yaml -r eu-west-2 us-east-1
+	uv run --frozen cfn-lint -t infra/*/*.yaml -r eu-west-2 us-east-1 us-west-2
 
 sdk:
 	npm ci --ignore-scripts --no-fund --no-audit

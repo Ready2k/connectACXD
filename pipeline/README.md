@@ -1,5 +1,7 @@
 # Junior account onboarding · foundation release
 
+[Stage 0 — first account and read-only access](FIRST-ACCOUNT.md) precedes the foundation release. Discovery cannot deploy stacks or read secrets.
+
 This first increment provisions a private sandbox for synthetic application state. The [ACXD greeting](../acxd/welcome.json) walks a family through sharing a screen or handing over the phone. It ends before collecting information. No phone number, entry point, bank API, identity check or application deployment is enabled.
 
 ## Rehearse locally
@@ -15,13 +17,19 @@ cp -n pipeline/target.example.json .release/target.local.json
 make validate
 ```
 
-Checks install locked dependencies, lint four templates in eu-west-2 and us-east-1, exercise mocked AWS paths, serialise the ACXD draft through an in-memory SDK transport and print [cost scenarios](../finops/README.md). No AWS credentials are needed. The [CI example](../.github/workflows/check.yml) only builds and tests. A clean checkout produces `.release/<sha256>.zip` with the commit, file digests, dependency locks, infrastructure, tests, cost model and ACXD sources. The ZIP is release evidence. Each runner rebuilds it from the same Git revision and verifies the digest through the plan binding. Never execute uploaded code.
+Checks install locked dependencies, lint six templates in eu-west-2, us-east-1 and us-west-2, exercise mocked AWS paths, serialise the ACXD draft through an in-memory SDK transport and print [cost scenarios](../finops/README.md). No AWS credentials are needed. The [CI example](../.github/workflows/check.yml) only builds and tests. A clean checkout produces `.release/<sha256>.zip` with the commit, file digests, dependency locks, infrastructure, tests, cost model and ACXD sources. The ZIP is release evidence. Each runner rebuilds it from the same Git revision and verifies the digest through the plan binding. Never execute uploaded code.
 
 ## Choose the protected target
 
 The invalid [example](target.example.json) prevents accidental deployment. Use a restricted CI file or the ignored local copy. Use a 12-digit account, matching instance ARN and region, confirmed full Connect Customer subscription, team alias, cost centre, real future UTC expiry and a positive USD **string** such as `"12.50"`. Provide a monitored budget email. Use distinct pre-authorised IAM role ARNs for the CI planner and approver, and an approved observer role, all in that account. These are part of the account trust boundary. Keep `workspace_id` null until an isolated workspace is available. Never put a key in this file.
 
-Use one target per checkout. Supply temporary credentials via the runner or an explicit profile. STS and DescribeInstance check account, ARN and ACTIVE status before AWS changes. Confirm the subscription independently since DescribeInstance does not report the offering. Check [Connect regional support](https://docs.aws.amazon.com/connect/latest/adminguide/regions.html), quotas, organisation policies and [Omni availability](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-supported-regions.html) before approving any plan. This iteration uses one sandbox per account and region and one billing stack per account. Both lint regions are examples.
+Use one target per checkout. Supply temporary credentials via the runner or an explicit profile. STS and DescribeInstance check account, ARN and ACTIVE status before AWS changes. Confirm the subscription independently since DescribeInstance does not report the offering. Check [Connect regional support](https://docs.aws.amazon.com/connect/latest/adminguide/regions.html), quotas, organisation policies and [Omni availability](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-supported-regions.html) before approving any plan. This iteration uses one sandbox per account and region and one billing stack per account. The lint matrix covers London, Virginia and Oregon.
+
+## Stage 1 billing preflight
+
+Run `uv run --frozen python -m pipeline.release validate --stage budget --target .release/target.local.json` before packaging. The shared monthly budget requires the protected target, confirmed offering, owner, cost center, amount and monitored email. Leave sandbox expiry and future role ARNs null until the next stage. Use the billing operator for plan and apply. Verify Project and Demo cost allocation activation separately. Untagged spend and shared Omni costs need separate portfolio coverage.
+
+For Oregon, AWS lists [ACXD](https://docs.aws.amazon.com/connect/latest/adminguide/regions.html) and [Omni](https://docs.aws.amazon.com/AmazonCloudWatch/latest/monitoring/omni-supported-regions.html). Inspect the target instance under Customer → Confirm Amazon Connect Customer before setting customer_full_confirmed. Record the displayed offering and ARN privately. Recheck on target changes. This does not verify workspace access or authorize cross-region AI processing.
 
 ## Release in dependency order
 
@@ -65,3 +73,63 @@ make destroy STAGE=junior
 ```
 
 This removes the two synthetic resources including their contents. It rejects changed inventories, other stages and unknown resources. Expired targets allow removal. Shared stacks, the existing instance, the secret and artifacts survive. Verify inventory and billing after deletion. S3 expires current versions after 90 days and noncurrent versions after 30 more days. At portfolio retirement the foundation owner must revoke the key, schedule secret deletion, purge retained versions and review shared stack removal separately. Budget and Omni coverage, artifact costs and retained secrets can outlive this sandbox.
+
+## Repair an initially untagged Stage 1 budget
+
+The billing owner uses [budget-deploy.yaml](../infra/access/budget-deploy.yaml) in the Identity Center primary region. Keep discovery separate. Use a private discovery parameter list, target file and budget-observation.local.json containing the observed stack ARN in the stack field under .release. Run the following from the project root.
+
+```sh
+uv run --frozen python -m pipeline.budget_access
+uv run --frozen cfn-lint -t .release/budget-deploy.local.yaml -r us-east-1
+```
+
+Review the exact account, stack ARN, user and ownership before uploading the generated template as connect-acxd-budget-access. The assignment lasts until removed. Sessions last one hour. The permission set permits change sets on the named stack and read/tag access on the demo budget. Cost Explorer status APIs have no resource-level scope. The role can change allocation across the billing account. The adapter only requests activation of the Project and Demo user-defined keys. The billing owner should remove the access stack after verification and account for outstanding sessions. Do not disable shared billing keys on teardown.
+
+```sh
+AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-budget.config" aws sso login --profile connect-acxd-budget
+uv run --frozen python -m pipeline.budget_repair plan
+# Review .release/budget-repair.local.json and the exact AWS change set.
+# Supply the independently approved digest via APPROVAL.
+uv run --frozen python -m pipeline.budget_repair apply
+uv run --frozen python -m pipeline.budget_repair verify
+```
+
+Use one operator at a time. Stop on conflicting tags, replacements or template changes. A failed activation can leave a successful stack update. Verify before re-planning and allow billing propagation. Record plan, stack events and verification outside Git. Verify alert delivery and actual tagged spend separately. This one-time adapter preserves the deployed template and parameters. Resume the standard release path after repair.
+
+### Tag update recovery
+
+CloudFormation can invoke ModifyBudget even for tag-only changes. The access template restricts ModifyBudget and UntagResource to the named budget via CloudFormation. If the initial policy caused UPDATE_ROLLBACK_FAILED, retain the original approved plan. An administrator must update the existing access stack in the Identity Center primary region using the regenerated access template. Check that the assignment remains intact. With the original APPROVAL, run `uv run --frozen python -m pipeline.budget_repair recover` to continue rollback without skipping resources. Only after UPDATE_ROLLBACK_COMPLETE create a fresh plan and review it. The independent `activate` operation permits only previously approved billing keys during a failed rollback. Do not run it unless separately authorized.
+
+## Stage 2 foundation access
+
+Deploy the access stack in the Identity Center primary region. Confirm it in Identity Center settings or check the region of the successful discovery assignment stack. The portal login region can differ. Leave ConnectRegion set to the workload region. If retrying across regions, wait for rollback and verify Boundary is DELETE_COMPLETE first because IAM policy names are account-wide. The management account must be the target. After budget verification run the following from the repository root.
+
+```sh
+export SSO_REGION=us-east-1  # Replace with the confirmed primary region for another instance
+uv run --frozen python -m pipeline.budget_access --foundation --primary-region "$SSO_REGION"
+uv run --frozen cfn-lint -t .release/foundation-deploy.local.yaml
+```
+
+An organization administrator uploads the private generated template to CloudFormation in the primary region as connect-acxd-foundation-access. Review the user, instance, account and budget stack, then acknowledge named IAM creation. Expect one boundary policy, one permission set and one assignment. Keep the upload private. With temporary administrator credentials the equivalent command is
+
+```sh
+aws cloudformation deploy --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --stack-name connect-acxd-foundation-access --capabilities CAPABILITY_NAMED_IAM \
+  --template-file .release/foundation-deploy.local.yaml --no-execute-changeset
+# Review the three additions before executing the returned change set.
+aws cloudformation execute-change-set --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --change-set-name "$CHANGE_SET_ARN"
+```
+
+After CREATE_COMPLETE use a dedicated shell.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-foundation.config"
+export AWS_PROFILE=connect-acxd-foundation
+aws sso login
+aws sts get-caller-identity
+```
+
+Check the target account and AWSReservedSSO_ConnectACXDFoundationDeploy_ role before bootstrap. This trusted operator controls role trust and inline policies under the reserved /connect-acxd/junior/ path via CloudFormation. Keep unrelated roles outside it. The boundary caps combined sandbox rights. Review trust and separation on every change. Bucket and execution role patterns accommodate generated suffixes. DescribeLogGroups requires a wildcard. Inventory the untagged managed policy and assignment under the access stack and its shared owner. Remove the assignment via template update when work ends. Keep the boundary until all dependent roles are retired. The one-hour session does not expire the assignment.
+
+For the initial shared bootstrap, leave both planner_arn and approver_arn null until separate CI principals are approved. Both trust policies deny assumption in this mode. Review the change set and retained storage costs before applying. Supply both distinct ARNs in a reviewed bootstrap update to enable release access. Set observer_arn and the sandbox expiry before Omni and sandbox plans. Keep the bootstrap target unchanged between plan, apply and verify.

@@ -1,0 +1,171 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stage 2 - same-account foundation access and junior role boundary
+Parameters:
+  IdentityCenterArn:
+    Type: String
+    AllowedPattern: 'arn:aws:sso:::instance/ssoins-[a-zA-Z0-9-]{16}'
+  UserId:
+    Type: String
+    AllowedPattern: '([0-9a-f]{10}-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  TargetAccount:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+  BudgetStackArn:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:[a-z0-9-]+:[0-9]{12}:stack/connect-demos-junior-budget/[0-9a-f-]{36}'
+  PrimaryRegion:
+    Type: String
+    Description: Confirmed IAM Identity Center primary region
+    AllowedPattern: '[a-z]{2}(-[a-z]+)+-[0-9]+'
+  ConnectRegion:
+    Type: String
+    AllowedValues: [eu-west-2, us-east-1, us-west-2]
+  InstanceArn:
+    Type: String
+    AllowedPattern: 'arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}'
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+Rules:
+  IdentityCenterRegion:
+    Assertions:
+      - Assert: !Equals [!Ref PrimaryRegion, !Ref AWS::Region]
+        AssertDescription: Switch CloudFormation to the IAM Identity Center primary region
+  LocalAccount:
+    Assertions:
+      - Assert: !Equals [!Ref TargetAccount, !Ref AWS::AccountId]
+        AssertDescription: Install in the target account only
+Resources:
+  Boundary:
+    Type: AWS::IAM::ManagedPolicy
+    Properties:
+      ManagedPolicyName: ConnectACXDJuniorBoundary
+      PolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: connect:DescribeInstance
+            Resource: !Ref InstanceArn
+          - Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource:
+              - !Ref BudgetStackArn
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-foundation/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-omni/*'
+          - Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:ListStackResources, cloudformation:DescribeChangeSet, cloudformation:CreateChangeSet, cloudformation:ExecuteChangeSet]
+            Resource: !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-accounts-sandbox/*'
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !Sub 'arn:aws:iam::${TargetAccount}:role/connect-acxd/junior/connect-demos-junior-foundation-Execution-*'
+            Condition:
+              StringEquals:
+                iam:PassedToService: cloudformation.amazonaws.com
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: 'arn:aws:s3:::connect-demos-junior-foundation-artifacts-*/releases/*'
+            Condition:
+              StringEquals:
+                s3:ResourceAccount: !Ref TargetAccount
+          - Effect: Allow
+            Action:
+              - dynamodb:CreateTable
+              - dynamodb:DeleteTable
+              - dynamodb:UpdateTable
+              - dynamodb:DescribeTable
+              - dynamodb:DescribeContinuousBackups
+              - dynamodb:DescribeTimeToLive
+              - dynamodb:UpdateTimeToLive
+              - dynamodb:ListTagsOfResource
+              - dynamodb:TagResource
+              - dynamodb:UntagResource
+            Resource: !Sub 'arn:aws:dynamodb:${ConnectRegion}:${AWS::AccountId}:table/connect-demos-junior-accounts-sandbox-applications'
+          - Effect: Allow
+            Action: logs:DescribeLogGroups
+            Resource: '*'
+          - Effect: Allow
+            Action:
+              - logs:CreateLogGroup
+              - logs:DeleteLogGroup
+              - logs:TagResource
+              - logs:UntagResource
+              - logs:ListTagsForResource
+              - logs:PutRetentionPolicy
+              - logs:DeleteRetentionPolicy
+            Resource:
+              - !Sub 'arn:aws:logs:${ConnectRegion}:${AWS::AccountId}:log-group:/connect-demos/connect-demos-junior-accounts-sandbox/events'
+              - !Sub 'arn:aws:logs:${ConnectRegion}:${AWS::AccountId}:log-group:/connect-demos/connect-demos-junior-accounts-sandbox/events:*'
+
+  FoundationDeploy:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDFoundationDeploy
+      Description: Deploy the junior foundation via CloudFormation
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+
+          - Effect: Allow
+            Action: connect:DescribeInstance
+            Resource: !Ref InstanceArn
+          - Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource: !Ref BudgetStackArn
+          - Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:ListStackResources, cloudformation:DescribeStackEvents, cloudformation:CreateChangeSet, cloudformation:DescribeChangeSet, cloudformation:ExecuteChangeSet]
+            Resource: !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-foundation/*'
+          - Effect: Allow
+            Action: iam:CreateRole
+            Resource: !Sub 'arn:aws:iam::${TargetAccount}:role/connect-acxd/junior/*'
+            Condition:
+              StringEquals:
+                iam:PermissionsBoundary: !Ref Boundary
+                aws:CalledViaLast: cloudformation.amazonaws.com
+          - Effect: Allow
+            Action: [iam:GetRole, iam:GetRolePolicy, iam:ListRolePolicies, iam:ListAttachedRolePolicies, iam:ListRoleTags, iam:TagRole, iam:UntagRole, iam:PutRolePolicy, iam:DeleteRolePolicy, iam:DeleteRole, iam:UpdateAssumeRolePolicy]
+            Resource: !Sub 'arn:aws:iam::${TargetAccount}:role/connect-acxd/junior/*'
+            Condition:
+              StringEquals:
+                aws:CalledViaLast: cloudformation.amazonaws.com
+          - Effect: Allow
+            Action: [secretsmanager:CreateSecret, secretsmanager:DescribeSecret, secretsmanager:TagResource, secretsmanager:UntagResource]
+            Resource: !Sub 'arn:aws:secretsmanager:${ConnectRegion}:${TargetAccount}:secret:connect-acxd/junior/workspace-key-??????'
+            Condition:
+              StringEquals:
+                aws:CalledViaLast: cloudformation.amazonaws.com
+          - Effect: Allow
+            Action: s3:CreateBucket
+            Resource: 'arn:aws:s3:::connect-demos-junior-foundation-artifacts-*'
+            Condition:
+              StringEquals:
+                aws:CalledViaLast: cloudformation.amazonaws.com
+                aws:RequestedRegion: !Ref ConnectRegion
+          - Effect: Allow
+            Action: [s3:GetBucketLocation, s3:GetBucketVersioning, s3:PutBucketVersioning, s3:GetBucketOwnershipControls, s3:PutBucketOwnershipControls, s3:GetEncryptionConfiguration, s3:PutEncryptionConfiguration, s3:GetBucketPublicAccessBlock, s3:PutBucketPublicAccessBlock, s3:GetLifecycleConfiguration, s3:PutLifecycleConfiguration, s3:GetBucketTagging, s3:PutBucketTagging, s3:GetBucketPolicy, s3:PutBucketPolicy]
+            Resource: 'arn:aws:s3:::connect-demos-junior-foundation-artifacts-*'
+            Condition:
+              StringEquals:
+                aws:CalledViaLast: cloudformation.amazonaws.com
+                s3:ResourceAccount: !Ref TargetAccount
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: shared}
+        - {Key: Component, Value: bootstrap}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+  Assignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt FoundationDeploy.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount

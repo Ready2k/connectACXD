@@ -3,16 +3,21 @@ Description: Private release storage, ACXD secret slot and isolated deployment r
 Parameters:
   PlannerArn:
     Type: String
-    AllowedPattern: 'arn:aws:iam::[0-9]{12}:role/.+'
+    AllowedPattern: '(LOCKED|arn:aws:iam::[0-9]{12}:role/.+)'
   ApproverArn:
     Type: String
-    AllowedPattern: 'arn:aws:iam::[0-9]{12}:role/.+'
+    AllowedPattern: '(LOCKED|arn:aws:iam::[0-9]{12}:role/.+)'
   InstanceArn:
     Type: String
     AllowedPattern: 'arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}'
   SandboxStack:
     Type: String
     AllowedValues: [connect-demos-junior-accounts-sandbox]
+Conditions:
+  ReleaseLocked: !Or
+    - !Equals [!Ref PlannerArn, LOCKED]
+    - !Equals [!Ref ApproverArn, LOCKED]
+    - !Equals [!Ref PlannerArn, !Ref ApproverArn]
 Resources:
   Artifacts:
     Type: AWS::S3::Bucket
@@ -57,10 +62,13 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
+      Name: connect-acxd/junior/workspace-key
       Description: Junior sandbox ACXD programmatic user key. No initial value.
   Execution:
     Type: AWS::IAM::Role
     Properties:
+      Path: /connect-acxd/junior/
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/ConnectACXDJuniorBoundary'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
@@ -103,12 +111,17 @@ Resources:
   Planner:
     Type: AWS::IAM::Role
     Properties:
+      Path: /connect-acxd/junior/
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/ConnectACXDJuniorBoundary'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-          - Effect: Allow
-            Principal: {AWS: !Ref PlannerArn}
-            Action: sts:AssumeRole
+          - !If
+            - ReleaseLocked
+            - {Effect: Deny, Principal: {AWS: '*'}, Action: 'sts:AssumeRole'}
+            - Effect: Allow
+              Principal: {AWS: !Ref PlannerArn}
+              Action: sts:AssumeRole
       Policies:
         - PolicyName: PlanSandbox
           PolicyDocument:
@@ -132,12 +145,17 @@ Resources:
   Deployer:
     Type: AWS::IAM::Role
     Properties:
+      Path: /connect-acxd/junior/
+      PermissionsBoundary: !Sub 'arn:aws:iam::${AWS::AccountId}:policy/ConnectACXDJuniorBoundary'
       AssumeRolePolicyDocument:
         Version: '2012-10-17'
         Statement:
-          - Effect: Allow
-            Principal: {AWS: !Ref ApproverArn}
-            Action: sts:AssumeRole
+          - !If
+            - ReleaseLocked
+            - {Effect: Deny, Principal: {AWS: '*'}, Action: 'sts:AssumeRole'}
+            - Effect: Allow
+              Principal: {AWS: !Ref ApproverArn}
+              Action: sts:AssumeRole
       Policies:
         - PolicyName: ExecuteSandbox
           PolicyDocument:

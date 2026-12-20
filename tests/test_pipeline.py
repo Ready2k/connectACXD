@@ -52,6 +52,34 @@ def ready(stage):
 
 
 class Foundation(unittest.TestCase):
+    def test_oregon_shared_budget(self):
+        c = dict(target(), region="us-west-2", monthly_usd="25.00",
+                 instance=target()["instance"].replace("eu-west-2", "us-west-2"),
+                 planner_arn=None, approver_arn=None, observer_arn=None, expires_utc=None)
+        validate(c, stage="budget")
+        self.assertEqual(spec(c, "budget")[1]["MonthlyLimitUSD"], "25.00")
+        validate(c, stage="bootstrap")
+        params = spec(c, "bootstrap")[1]
+        self.assertEqual((params["PlannerArn"], params["ApproverArn"]), ("LOCKED", "LOCKED"))
+        for approver in (None, target()["planner_arn"]):
+            with self.assertRaises(ValueError):
+                validate(dict(c, planner_arn=target()["planner_arn"], approver_arn=approver),
+                         stage="bootstrap")
+        template = yaml.load(Path(STACKS["bootstrap"][1]).read_text(), Loader=yaml.BaseLoader)
+        for role in ("Planner", "Deployer"):
+            trust = template["Resources"][role]["Properties"]["AssumeRolePolicyDocument"]
+            condition, locked, active = trust["Statement"][0]
+            self.assertEqual(condition, "ReleaseLocked")
+            self.assertEqual(locked, dict(Effect="Deny", Principal={"AWS": "*"}, Action="sts:AssumeRole"))
+            self.assertEqual(active["Effect"], "Allow")
+        for stage in (None, "omni", "junior"):
+            with self.assertRaises(ValueError):
+                validate(c, stage=stage)
+        for field, value in [("customer_full_confirmed", False), ("alert_email", None),
+                             ("monthly_usd", "0"), ("region", "eu-west-2")]:
+            with self.assertRaises(ValueError):
+                validate(dict(c, **{field: value}), stage="budget")
+
     def test_reject_invalid_inputs(self):
         validate(target())
         for field, value in [
@@ -96,7 +124,7 @@ class Foundation(unittest.TestCase):
         self.assertNotIn("PassRole", str(resources["Deployer"]))
         self.assertNotIn("GetSecretValue", str(resources))
         for action in ("iam:", "connect:", "dynamodb:GetItem", "dynamodb:PutItem"):
-            self.assertNotIn(action, str(resources["Execution"]))
+            self.assertNotIn(action, str(resources["Execution"]["Properties"]["Policies"]))
 
     def test_wrong_account_or_instance_stops_before_cloudformation(self):
         aws = Mock()

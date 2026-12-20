@@ -1,0 +1,73 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stage 0 - junior budget stack tags and cost allocation
+Parameters:
+  IdentityCenterArn:
+    Type: String
+    AllowedPattern: 'arn:aws:sso:::instance/ssoins-[a-zA-Z0-9-]{16}'
+  UserId:
+    Type: String
+    AllowedPattern: '([0-9a-f]{10}-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  TargetAccount:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+  BudgetStackArn:
+    Type: String
+    AllowedPattern: 'arn:aws:cloudformation:[a-z0-9-]+:[0-9]{12}:stack/connect-demos-junior-budget/[0-9a-f-]{36}'
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+Resources:
+  BudgetDeploy:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDBudgetDeploy
+      Description: Manage junior budget stack change sets and billing allocation status
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action:
+              - cloudformation:ContinueUpdateRollback
+              - cloudformation:DescribeStackEvents
+              - cloudformation:DescribeStacks
+              - cloudformation:ListStackResources
+              - cloudformation:CreateChangeSet
+              - cloudformation:DescribeChangeSet
+              - cloudformation:ExecuteChangeSet
+            Resource: !Ref BudgetStackArn
+          - Effect: Allow
+            Action: [budgets:ViewBudget, budgets:ListTagsForResource, budgets:TagResource]
+            Resource: !Sub 'arn:aws:budgets::${TargetAccount}:budget/connect-demos-junior-accounts-monthly'
+          # CloudFormation calls the budget update handler even for stack tag edits.
+          - Effect: Allow
+            Action: [budgets:ModifyBudget, budgets:UntagResource]
+            Resource: !Sub 'arn:aws:budgets::${TargetAccount}:budget/connect-demos-junior-accounts-monthly'
+            Condition:
+              StringEquals:
+                aws:CalledViaLast: cloudformation.amazonaws.com
+          # Cost Explorer provides no resource ARN for these two billing operations.
+          - Effect: Allow
+            Action: [ce:ListCostAllocationTags, ce:UpdateCostAllocationTagsStatus]
+            Resource: '*'
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: sandbox}
+        - {Key: Component, Value: finops}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+  Assignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt BudgetDeploy.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount

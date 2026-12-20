@@ -1,0 +1,58 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stage 0 - one Identity Center user can discover Connect instances in one sandbox region
+Parameters:
+  IdentityCenterArn:
+    Type: String
+    AllowedPattern: 'arn:aws:sso:::instance/ssoins-[a-zA-Z0-9-]{16}'
+  UserId:
+    Type: String
+    AllowedPattern: '([0-9a-f]{10}-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  TargetAccount:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+  ConnectRegion:
+    Type: String
+    AllowedValues: [eu-west-2, us-east-1, us-west-2]
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+Resources:
+  Discovery:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDDiscovery
+      Description: Read Connect instance inventory and status only
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: connect:ListInstances
+            Resource: '*'
+            Condition:
+              StringEquals:
+                aws:RequestedRegion: !Ref ConnectRegion
+          - Effect: Allow
+            Action: connect:DescribeInstance
+            Resource: !Sub 'arn:aws:connect:${ConnectRegion}:${TargetAccount}:instance/*'
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: sandbox}
+        - {Key: Component, Value: discovery}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+  Assignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt Discovery.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount

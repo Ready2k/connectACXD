@@ -3,7 +3,7 @@ import {readFileSync} from 'node:fs';
 import {AgenticCXDesignerClient, ListApplicationsCommand} from 'amazon-connect-acxd-sdk';
 const [region, workspaceId] = process.argv.slice(2);
 const apiKey = readFileSync(0, 'utf8').trim();
-if (!apiKey || !workspaceId || !['eu-west-2', 'us-east-1'].includes(region)) process.exit(2);
+if (!apiKey || !workspaceId || !['eu-west-2', 'us-east-1', 'us-west-2'].includes(region)) process.exit(2);
 const client = new AgenticCXDesignerClient({
   region, workspaceId, apiKey, maxAttempts: 2,
   endpoint: 'https://api.acxd.connect.' + region + '.amazonaws.com'

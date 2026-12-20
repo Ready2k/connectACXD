@@ -47,8 +47,9 @@ def outputs(current):
     return {item["OutputKey"]: item["OutputValue"] for item in current.get("Outputs", [])}
 
 
-def check_stack(current, c, stage, exact=True):
-    require(current and current["StackStatus"] in READY, f"{stage} missing or not ready")
+def check_stack(current, c, stage, exact=True, *, budget_repair=False):
+    ready = READY | {"UPDATE_ROLLBACK_COMPLETE"} if budget_repair and stage == "budget" else READY
+    require(current and current["StackStatus"] in ready, f"{stage} missing or not ready")
     tags, params = spec(c, stage)
     actual = {t["Key"]: t["Value"] for t in current["Tags"]}
     required = (
@@ -290,7 +291,8 @@ def main():
         return
     require(args.target, "Supply --target")
     c = json.loads(args.target.read_text())
-    validate(c, allow_expired=args.operation == "destroy")
+    validate(c, allow_expired=args.operation == "destroy",
+             stage=None if args.operation == "probe" else args.stage)
     if args.operation == "validate":
         print("Target syntax and expiry checked offline")
         return

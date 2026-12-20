@@ -18,7 +18,7 @@ def require(condition, message):
         raise ValueError(message)
 
 
-def validate(c, *, allow_expired=False):
+def validate(c, *, allow_expired=False, stage=None):
     expected = {
         "account",
         "region",
@@ -41,17 +41,28 @@ def validate(c, *, allow_expired=False):
 
     matches("account", "[0-9]{12}")
     require(c["account"] != "000000000000", "Replace example target")
-    require(c["region"] in ("eu-west-2", "us-east-1"), "Region outside lint matrix")
+    require(c["region"] in ("eu-west-2", "us-east-1", "us-west-2"), "Region outside lint matrix")
     matches("instance", f"arn:aws:connect:{c['region']}:{c['account']}:instance/{UUID}")
     require(c["customer_full_confirmed"] is True, "Confirm full Connect Customer offering")
     matches("owner", "[a-zA-Z0-9_-]{2,64}")
     matches("cost_center", "[a-zA-Z0-9_-]{1,64}")
-    matches("expires_utc", r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
-    expires = datetime.fromisoformat(c["expires_utc"])
-    require(allow_expired or expires > datetime.now(timezone.utc), "Expired sandbox")
     matches("monthly_usd", r"(?:0|[1-9][0-9]*)(?:[.][0-9]{1,2})?")
     require(Decimal(c["monthly_usd"]) > 0, "Supply a positive monthly budget")
     matches("alert_email", r"[^@\s]+@[^@\s]+[.][^@\s]+")
+    # A shared billing stack outlives the sandbox and grants no deployment access.
+    if stage == "budget":
+        return
+    # The shared foundation can precede sandbox expiry and Omni onboarding.
+    if stage == "bootstrap":
+        if c["planner_arn"] is None and c["approver_arn"] is None:
+            return
+        for key in ("planner_arn", "approver_arn"):
+            matches(key, f"arn:aws:iam::{c['account']}:role/[a-zA-Z0-9_+=,.@/-]+")
+        require(c["planner_arn"] != c["approver_arn"], "Separate plan and approval roles")
+        return
+    matches("expires_utc", r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z")
+    expires = datetime.fromisoformat(c["expires_utc"])
+    require(allow_expired or expires > datetime.now(timezone.utc), "Expired sandbox")
     for role in ("planner_arn", "approver_arn", "observer_arn"):
         matches(role, f"arn:aws:iam::{c['account']}:role/[a-zA-Z0-9_+=,.@/-]+")
     require(c["planner_arn"] != c["approver_arn"], "Separate plan and approval roles")
@@ -86,8 +97,8 @@ def spec(c, stage):
         "bootstrap": dict(
             InstanceArn=c["instance"],
             SandboxStack=STACKS["junior"][0],
-            PlannerArn=c["planner_arn"],
-            ApproverArn=c["approver_arn"],
+            PlannerArn=c["planner_arn"] or "LOCKED",
+            ApproverArn=c["approver_arn"] or "LOCKED",
         ),
         "omni": dict(ObserverRoleArn=c["observer_arn"]),
         "junior": dict(InstanceArn=c["instance"]),
