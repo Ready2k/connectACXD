@@ -149,6 +149,17 @@ def review(change, fingerprint):
 
 def template_body(stage):
     text = Path(STACKS[stage][1]).read_text()
+    if stage == "hosting":
+        folder = Path("infra/junior/hosting")
+        marker = '          raise RuntimeError("Render through pipeline.release")'
+        source = (folder / "handler.py").read_text()
+        require(text.count(marker) == 1 and source.count('"__LOGIN_PAGE__"') == 1,
+                "Missing hosting source marker")
+        source = source.replace('"__LOGIN_PAGE__"', json.dumps((folder / "login.html").read_text()))
+        compile(source, "index.py", "exec")
+        text = text.replace(marker, "\n".join("          " + line if line else ""
+                                              for line in source.splitlines()))
+        require(len(text.encode()) <= 51200, "Inline template too large")
     if stage == "mobile":
         marker = '"__MOBILE_PAGE__"'
         require(text.count(marker) == 1, "Missing mobile entry point")
@@ -250,7 +261,7 @@ def inventory(cf, c, stage, fingerprint, role):
         stack=current["StackId"],
         resources=sorted(resources, key=lambda r: r["LogicalResourceId"]),
         fingerprint=fingerprint,
-        expires=c["expires_utc"] if stage in ("junior", "app", "mobile") else None,
+        expires=c["expires_utc"] if stage in ("junior", "app", "mobile", "hosting") else None,
     )
 
 
@@ -339,6 +350,8 @@ def main():
 
     bootstrap = deps.get("bootstrap", {}).get("outputs", {})
     role = bootstrap["ExecutionRole"] if stage == "junior" else None
+    if stage == "hosting":
+        role = f"arn:aws:iam::{c['account']}:role/connect-acxd/hosting/ConnectACXDJuniorHostingExecution"
     if stage == "mobile":
         role = f"arn:aws:iam::{c['account']}:role/connect-acxd/mobile/ConnectACXDJuniorMobileExecution"
     if stage == "app":

@@ -1,0 +1,325 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Stage 7 - Junior hosting deployment and test access
+Parameters:
+  IdentityCenterArn:
+    Type: String
+    AllowedPattern: 'arn:aws:sso:::instance/ssoins-[a-zA-Z0-9-]{16}'
+  UserId:
+    Type: String
+    AllowedPattern: '([0-9a-f]{10}-)?[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}'
+  TargetAccount:
+    Type: String
+    AllowedPattern: '[0-9]{12}'
+  PrimaryRegion:
+    Type: String
+    Description: Confirmed IAM Identity Center primary region
+    AllowedPattern: '[a-z]{2}(-[a-z]+)+-[0-9]+'
+  ConnectRegion:
+    Type: String
+    AllowedValues: [eu-west-2, us-east-1, us-west-2]
+  InstanceArn:
+    Type: String
+    AllowedPattern: 'arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}'
+  ExpiresAt:
+    Type: String
+    AllowedPattern: '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+  ArtifactBucket:
+    Type: String
+    AllowedPattern: 'connect-demos-junior-foundation-artifacts-[a-z0-9]+'
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+Rules:
+  IdentityCenterRegion:
+    Assertions:
+      - Assert: !Equals [!Ref PrimaryRegion, !Ref AWS::Region]
+        AssertDescription: Switch CloudFormation to the IAM Identity Center primary region
+  LocalAccount:
+    Assertions:
+      - Assert: !Equals [!Ref TargetAccount, !Ref AWS::AccountId]
+        AssertDescription: Install in the target account only
+Resources:
+  Runtime:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ConnectACXDJuniorHostingRuntime
+      Path: /connect-acxd/hosting/
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: lambda.amazonaws.com}
+            Action: sts:AssumeRole
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: sandbox}
+        - {Key: Component, Value: hosting}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+        - {Key: ExpiresAt, Value: !Ref ExpiresAt}
+      Policies:
+        - PolicyName: JuniorHosting
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: [logs:CreateLogStream, logs:PutLogEvents]
+                Resource: !Sub 'arn:aws:logs:${ConnectRegion}:${TargetAccount}:log-group:/connect-demos/connect-demos-junior-accounts-sandbox/events:log-stream:*'
+              - Effect: Allow
+                Action: lambda:InvokeFunction
+                Resource: !Sub 'arn:aws:lambda:${ConnectRegion}:${TargetAccount}:function:connect-demos-junior-mobile'
+                Condition:
+                  DateLessThan:
+                    aws:CurrentTime: !Ref ExpiresAt
+              - Effect: Allow
+                Action: dynamodb:UpdateItem
+                Resource: !Sub 'arn:aws:dynamodb:${ConnectRegion}:${TargetAccount}:table/connect-demos-junior-phone-session'
+                Condition:
+                  DateLessThan:
+                    aws:CurrentTime: !Ref ExpiresAt
+                  ForAllValues:StringEquals:
+                    dynamodb:LeadingKeys: [phone]
+  Execution:
+    Type: AWS::IAM::Role
+    Properties:
+      RoleName: ConnectACXDJuniorHostingExecution
+      Path: /connect-acxd/hosting/
+      AssumeRolePolicyDocument:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Principal: {Service: cloudformation.amazonaws.com}
+            Action: sts:AssumeRole
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: sandbox}
+        - {Key: Component, Value: hosting}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+        - {Key: ExpiresAt, Value: !Ref ExpiresAt}
+      Policies:
+        - PolicyName: JuniorHosting
+          PolicyDocument:
+            Version: '2012-10-17'
+            Statement:
+              - Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt Runtime.Arn
+                Condition:
+                  StringEquals:
+                    iam:PassedToService: lambda.amazonaws.com
+              - Effect: Allow
+                Action:
+                  - lambda:CreateFunction
+                  - lambda:GetFunction
+                  - lambda:GetFunctionConfiguration
+                  - lambda:GetFunctionCodeSigningConfig
+                  - lambda:GetFunctionConcurrency
+                  - lambda:GetFunctionRecursionConfig
+                  - lambda:GetRuntimeManagementConfig
+                  - lambda:ListTags
+                  - lambda:TagResource
+                  - lambda:UntagResource
+                  - lambda:UpdateFunctionCode
+                  - lambda:UpdateFunctionConfiguration
+                  - lambda:PutFunctionConcurrency
+                  - lambda:DeleteFunctionConcurrency
+                  - lambda:DeleteFunction
+                Resource: !Sub 'arn:aws:lambda:${ConnectRegion}:${TargetAccount}:function:connect-demos-junior-hosting'
+              - Effect: Allow
+                Action: lambda:AddPermission
+                Resource: !Sub 'arn:aws:lambda:${ConnectRegion}:${TargetAccount}:function:connect-demos-junior-hosting'
+                Condition:
+                  StringEquals:
+                    lambda:Principal: apigateway.amazonaws.com
+              - Effect: Allow
+                Action: [lambda:GetPolicy, lambda:RemovePermission]
+                Resource: !Sub 'arn:aws:lambda:${ConnectRegion}:${TargetAccount}:function:connect-demos-junior-hosting'
+              - Effect: Allow
+                Action:
+                  - dynamodb:CreateTable
+                  - dynamodb:DescribeTable
+                  - dynamodb:DescribeContinuousBackups
+                  - dynamodb:DescribeTimeToLive
+                  - dynamodb:UpdateTimeToLive
+                  - dynamodb:UpdateTable
+                  - dynamodb:DeleteTable
+                  - dynamodb:ListTagsOfResource
+                  - dynamodb:TagResource
+                  - dynamodb:UntagResource
+                Resource: !Sub 'arn:aws:dynamodb:${ConnectRegion}:${TargetAccount}:table/connect-demos-junior-phone-session'
+              - Effect: Allow
+                Action: apigateway:POST
+                Resource: !Sub 'arn:aws:apigateway:${ConnectRegion}::/restapis'
+                Condition:
+                  StringEquals:
+                    aws:RequestTag/Component: hosting
+                    aws:RequestTag/Project: connect-demos
+                    aws:RequestTag/Demo: junior-accounts
+              # REST v1 child resources inherit their API tags for IAM.
+              - Effect: Allow
+                Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]
+                Resource: !Sub 'arn:aws:apigateway:${ConnectRegion}::/restapis/*'
+                Condition:
+                  StringEquals:
+                    aws:ResourceTag/Component: hosting
+                    aws:ResourceTag/Project: connect-demos
+                    aws:ResourceTag/Demo: junior-accounts
+  Planner:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDJuniorHostingPlanner
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: connect:DescribeInstance
+            Resource: !Ref InstanceArn
+          - Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource:
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-budget/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-foundation/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-omni/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-accounts-sandbox/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-app/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-mobile/*'
+          - Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:ListStackResources, cloudformation:DescribeStackEvents, cloudformation:DescribeChangeSet]
+            Resource: !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-hosting/*'
+          - Effect: Allow
+            Action: cloudformation:CreateChangeSet
+            Resource: !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-hosting/*'
+            Condition:
+              StringEquals:
+                cloudformation:RoleArn: !GetAtt Execution.Arn
+              DateLessThan:
+                aws:CurrentTime: !Ref ExpiresAt
+          - Effect: Allow
+            Action: iam:PassRole
+            Resource: !GetAtt Execution.Arn
+            Condition:
+              StringEquals:
+                iam:PassedToService: cloudformation.amazonaws.com
+              DateLessThan:
+                aws:CurrentTime: !Ref ExpiresAt
+          - Effect: Allow
+            Action: s3:PutObject
+            Resource: !Sub 'arn:aws:s3:::${ArtifactBucket}/releases/*'
+            Condition:
+              StringEquals:
+                s3:ResourceAccount: !Ref TargetAccount
+              DateLessThan:
+                aws:CurrentTime: !Ref ExpiresAt
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: sandbox}
+        - {Key: Component, Value: hosting}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+        - {Key: ExpiresAt, Value: !Ref ExpiresAt}
+  PlannerAssignment:
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt Planner.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount
+  Approver:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDJuniorHostingApprover
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: connect:DescribeInstance
+            Resource: !Ref InstanceArn
+          - Effect: Allow
+            Action: cloudformation:DescribeStacks
+            Resource:
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-budget/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-foundation/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-omni/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-accounts-sandbox/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-app/*'
+              - !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-mobile/*'
+          - Effect: Allow
+            Action: [cloudformation:DescribeStacks, cloudformation:ListStackResources, cloudformation:DescribeStackEvents, cloudformation:DescribeChangeSet]
+            Resource: !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-hosting/*'
+          - Effect: Allow
+            Action: cloudformation:ExecuteChangeSet
+            Resource: !Sub 'arn:aws:cloudformation:${ConnectRegion}:${TargetAccount}:stack/connect-demos-junior-hosting/*'
+            Condition:
+              DateLessThan:
+                aws:CurrentTime: !Ref ExpiresAt
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: sandbox}
+        - {Key: Component, Value: hosting}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+        - {Key: ExpiresAt, Value: !Ref ExpiresAt}
+  ApproverAssignment:
+    DependsOn: PlannerAssignment
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt Approver.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount
+  Tester:
+    Type: AWS::SSO::PermissionSet
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      Name: ConnectACXDJuniorHostingTester
+      SessionDuration: PT1H
+      InlinePolicy:
+        Version: '2012-10-17'
+        Statement:
+          - Effect: Allow
+            Action: [dynamodb:PutItem, dynamodb:DeleteItem]
+            Resource: !Sub 'arn:aws:dynamodb:${ConnectRegion}:${TargetAccount}:table/connect-demos-junior-phone-session'
+            Condition:
+              ForAllValues:StringEquals:
+                dynamodb:LeadingKeys: [phone]
+              DateLessThan:
+                aws:CurrentTime: !Ref ExpiresAt
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Environment, Value: sandbox}
+        - {Key: Component, Value: hosting}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+        - {Key: ExpiresAt, Value: !Ref ExpiresAt}
+  TesterAssignment:
+    DependsOn: ApproverAssignment
+    Type: AWS::SSO::Assignment
+    Properties:
+      InstanceArn: !Ref IdentityCenterArn
+      PermissionSetArn: !GetAtt Tester.PermissionSetArn
+      PrincipalType: USER
+      PrincipalId: !Ref UserId
+      TargetType: AWS_ACCOUNT
+      TargetId: !Ref TargetAccount

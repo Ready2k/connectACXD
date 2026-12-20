@@ -262,3 +262,32 @@ uv run --frozen python -m pipeline.mobile_preview --deployed
 ```
 
 Before deployment use the Stage 5 config and omit --deployed to test local HTML against live synthetic rules. Open http://127.0.0.1:8765 in Chrome. After deployment the relay verifies the served page matches source before rendering and routes checks through mobile. Test all four fixtures, colour selection, stop, parent review and reset. Check the outcome logs separately. Stop the relay with Ctrl+C. The mobile function reserves two executions, with 128 MiB and a ten-second timeout. A 40-call relay run allows up to 50 GB-seconds of mobile handler time and 15 GB-seconds of rules handler time, plus request and logging charges. The existing Junior budget covers tagged spend only. Check actual costs, capacity and service quotas before release. Expiry blocks tests and deployment writes but requires separate cleanup. Roll back by planning a reviewed previous release.
+
+## Stage 7 single-phone hosting
+
+The existing app stays private. One regional REST API serves the sign-in page and forwards requests through a Lambda session check to the Stage 6 adapter. This is possession-based access to synthetic fixtures only. It does not verify a family member or authorise banking actions. The parent return remains simulated. Never use real child data. Keep the sign-in URL free of credentials.
+
+From the main checkout prepare the access stack against the verified mobile inventory.
+
+```sh
+AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-mobile.config" uv run --frozen python -m pipeline.app_access prepare --stage hosting --primary-region us-east-1
+uv run --frozen cfn-lint -t .release/hosting-deploy.local.yaml -r us-east-1
+```
+
+An administrator installs connect-acxd-hosting-access in the Identity Center primary region using the private file and CAPABILITY_NAMED_IAM. Review the three assignments, permission sets and two service roles. Keep assignment ownership and expiry with this stack. Only the Tester can issue and revoke the phone session through these three profiles. The runtime can conditionally update the phone item, invoke mobile and write outcome logs. API IDs are assigned at creation. The execution role scopes REST operations by region and mandatory Project, Demo and Component tags, including [REST child tag inheritance](https://docs.aws.amazon.com/apigateway/latest/developerguide/apigateway-tagging-supported-resources.html). Reserve this combination for this API. Check it at each review. No API Gateway account settings are changed.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-hosting.config"
+uv run --frozen python -m pipeline.app_access check --stage hosting
+export TARGET="$PWD/.release/target.local.json" STAGE=hosting
+# In the clean release worktree
+AWS_PROFILE=connect-acxd-hosting-planner make plan
+# After review of the internet-facing endpoint and approval of this digest
+AWS_PROFILE=connect-acxd-hosting-approver APPROVAL="$APPROVED_DIGEST" make apply
+AWS_PROFILE=connect-acxd-hosting-planner make plan
+AWS_PROFILE=connect-acxd-hosting-planner aws cloudformation describe-stacks --stack-name connect-demos-junior-hosting --query 'Stacks[0].Outputs[?OutputKey==`PhoneUrl`].OutputValue' --output text
+```
+
+Open only the returned HTTPS URL on the phone. From a private terminal in the main checkout run `uv run --frozen python -m pipeline.phone issue` and type the 16 characters on the phone. Never send codes in chat. Reissuing replaces the sole session. Codes last five minutes. Sessions end after 15 minutes or 40 authorised page loads and checks, whichever comes first. A conditional update consumes the code and stores a separate session digest. TTL cleans up asynchronously. Test denial before sign-in, replay, a valid walkthrough, cross-origin rejection and sign-out. Use `uv run --frozen python -m pipeline.phone revoke` to immediately disable the current code or session. Close the page to clear displayed content. No credential travels in a URL or application log.
+
+Review request cost and regional concurrency before release. Throttling targets 0.5 requests per second and a burst of six. Two reserved hosting executions limit parallelism. Unauthenticated requests can still cost money. The session limit and budget do not cap public traffic costs. The handler stops serving at the shared expiry, but gateway requests can still be billed. For emergency shutdown use authorised cleanup credentials to remove the hosting stage. Delete hosting before its access and mobile stacks. Roll back through the last reviewed release. Change the deployment logical ID for API method changes to take a new snapshot.

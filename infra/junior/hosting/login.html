@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en-GB"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprig · Junior sign in</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#e1e9e4;color:#103934;font:16px/1.5 system-ui,sans-serif}
+main{background:#fcfcf6;max-width:450px;min-height:100svh;margin:auto;padding:28px}
+header{display:flex;align-items:center;justify-content:space-between;font-size:24px;letter-spacing:-1px;font-weight:750}
+svg{vertical-align:middle}small{font-size:11px;letter-spacing:1px;background:#e8ede5;padding:6px 12px;border-radius:30px}
+.art{width:100%;margin:32px 0 10px;border-radius:22px}
+h1{font-size:34px;line-height:1.1;letter-spacing:-1.5px;margin:14px 0}
+p{color:#46625c}label{font-weight:650}input,button{width:100%;font:inherit;padding:15px;border-radius:14px;display:block;margin:8px 0 14px}
+input{border:1px solid #647f74;background:white;letter-spacing:2px;text-transform:uppercase}
+button{color:white;background:#103934;border:0;font-weight:650;cursor:pointer}button:disabled{opacity:.65}
+#notice{color:#933b24}footer{text-align:center;color:#526e64;font-size:13px}
+@media(min-width:550px){main{margin:32px auto;border-radius:32px;min-height:0}}
+</style></head><body><main>
+<header><span><svg width="33" height="33" viewBox="0 0 34 34" aria-hidden="true"><rect width="32" height="32" rx="10" fill="#103934"/><path d="M15 26Q16 5 26 7Q27 16 17 17M15 22Q4 20 6 11Q16 12 15 22" fill="#cefa79"/></svg> Sprig</span><small>JUNIOR DEMO</small></header>
+<svg class="art" viewBox="0 0 360 138" aria-hidden="true"><rect width="360" height="138" fill="#d4eddd"/><circle cx="274" cy="43" r="23" fill="#ffca65"/>
+<path fill="#8dccae" d="M0 79Q71 13 177 85T360 54V138H0Z"/><path fill="#378973" d="M0 104Q86 47 185 98T360 74V138H0Z"/>
+<g transform="rotate(-9 180 70)"><path fill="none" stroke="#103934" stroke-width="12" d="M156 64V48a24 24 0 0 1 48 0V64"/><rect x="137" y="54" width="86" height="65" rx="15" fill="#ccf58e"/><circle cx="180" cy="83" r="9" fill="#103934"/><path stroke="#103934" stroke-width="8" d="M180 83V100"/></g></svg>
+<h1>Open your Junior demo</h1><p>Enter the one-time code from your demo host. It works for five minutes.</p>
+<form method="post"><label for="code">Access code</label>
+<input id="code" type="text" autocomplete="one-time-code" autocapitalize="characters" spellcheck="false" maxlength="24" required placeholder="XXXX XXXX XXXX XXXX">
+<button>Sign in →</button><p role="status" id="notice"></p></form>
+<footer>15-minute session · Sample data only</footer></main>
+<script>
+const form=document.querySelector('form'), field=document.querySelector('input'), button=document.querySelector('button'), note=document.querySelector('#notice')
+form.onsubmit=async e=>{
+ e.preventDefault()
+ const code=field.value.toUpperCase().replace(/[ -]/g,'')
+ if(!/^[A-Z2-7]{16}$/.test(code)){note.textContent='Check all 16 characters of your code.';return}
+ field.value='';button.disabled=true;note.textContent='Checking your code…'
+ try{
+ const r=await fetch(location.pathname,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code})})
+ if(r.ok){location.replace(location.pathname);return}
+ note.textContent=r.status===401?'Code unavailable or expired. Request a new code.':'Please wait a moment and try again.'
+ }catch{note.textContent='Check your connection and try again.'}
+ button.disabled=false
+}
+</script></body></html>

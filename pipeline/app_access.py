@@ -1,4 +1,4 @@
-"""Generate Stage 5 or 6 access from the deployed Junior sandbox and verify SSO profiles."""
+"""Generate Stage 5–7 access from the deployed Junior sandbox and verify SSO profiles."""
 import argparse
 from configparser import ConfigParser
 import json
@@ -19,7 +19,7 @@ LABELS = ("Planner", "Approver", "Tester")
 
 def prepare(c, primary, stage="app"):
     path = CONFIG.with_name(f"connect-acxd-{stage}.config")
-    previous_stage = "app" if stage == "mobile" else "junior"
+    previous_stage = {"app": "junior", "mobile": "app", "hosting": "mobile"}[stage]
     require(re.fullmatch(r"[a-z]{2}(-[a-z]+)+-[0-9]+", primary), "Invalid primary region")
     session = boto3.Session(profile_name=f"connect-acxd-{previous_stage}-planner", region_name=c["region"])
     _, deps = preflight(lambda service: session.client(service, config=SETTINGS), c, stage)
@@ -63,7 +63,7 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("operation", choices=["prepare", "check"])
     parser.add_argument("--primary-region", default="")
-    parser.add_argument("--stage", choices=("app", "mobile"), default="app")
+    parser.add_argument("--stage", choices=("app", "mobile", "hosting"), default="app")
     args = parser.parse_args()
     stage = args.stage
     os.umask(0o077)
