@@ -46,3 +46,19 @@ class JuniorAccess(TestCase):
                              f"arn:aws:iam::{self.account}:role/aws-reserved/sso.amazonaws.com/{suffix}{name}")
         with self.assertRaises(ValueError):
             principal(self.account, "us-east-1", "Approver", caller)
+
+    def test_only_access_denied_proves_separation(self):
+        from unittest.mock import Mock
+        from botocore.exceptions import ClientError
+        from pipeline.verify_junior_trust import expect_denied
+
+        sts = Mock()
+        with self.assertRaises(ValueError):
+            expect_denied(sts, "other")
+        for code in ("ExpiredToken", "AccessDenied"):
+            sts.assume_role.side_effect = ClientError({"Error": {"Code": code}}, "AssumeRole")
+            if code == "ExpiredToken":
+                with self.assertRaises(ClientError):
+                    expect_denied(sts, "other")
+            else:
+                expect_denied(sts, "other")
