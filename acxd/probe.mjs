@@ -25,7 +25,12 @@ try {
   console.log([apps, flows].every(result => !result.items.length && !result.nextToken)
     ? 'No visible applications or flows.' : 'Existing resources visible. Check ownership before writing.');
   }
-} catch {
+} catch (error) {
+  if (error.name === 'ValidationException' && error.message === 'flowId is not in the expected format.') {
+    console.error('Designer rejected the flow identifier format.');
+  } else if (Number.isInteger(error.$metadata?.httpStatusCode)) {
+    console.error('Designer HTTP status', error.$metadata.httpStatusCode);
+  }
   console.error('Designer operation stopped. Inspect workspace and private receipt before retrying.');
   process.exitCode = 1;
 } finally {

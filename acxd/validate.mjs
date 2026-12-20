@@ -9,6 +9,10 @@ import {
 const load = file => JSON.parse(readFileSync(new URL(file, import.meta.url)));
 const flow = load('welcome.json');
 const application = load('application.json');
+// Conservative local identifier convention for Designer draft creation.
+const flowIdPattern = /^[A-Za-z][A-Za-z0-9]*$/;
+assert.match(flow.flowId, flowIdPattern);
+assert.doesNotMatch('junior-sandbox-welcome', flowIdPattern);
 assert(Object.values(LanguageCode).includes(flow.mainLanguageCode));
 assert.equal(application.settings.languageCode, flow.mainLanguageCode);
 assert.deepEqual(application.flows, [{flowId: flow.flowId}]);

@@ -1,5 +1,5 @@
 {
-  "flowId": "junior-sandbox-welcome",
+  "flowId": "JuniorSandboxWelcome",
   "mainLanguageCode": "en-GB",
   "description": "Adult-only Junior demo. Explain synthetic address check results and return to the tap journey.",
   "nodes": {
