@@ -199,3 +199,44 @@ uv run --frozen python -m pipeline.junior_access check --primary-region "$SSO_RE
 ```
 
 If login expired, use aws sso login --profile connect-acxd-junior-planner-entry and retry. The check derives the [Identity Center role paths](https://docs.aws.amazon.com/singlesignon/latest/userguide/referencingpermissionsets.html) from STS and writes a proposed private target only. Review the two exact principals. Use the foundation profile for a reviewed bootstrap update with that target. Recheck trust after assignment replacement. Verify both chained profiles before planning. Supply the approved UTC expiry in the private target, retain the deployed Omni observer setting, and validate with --stage junior. Use connect-acxd-junior-planner for plan and connect-acxd-junior-approver for approved apply. Neither profile can delete a stack. Use a separate authorised cleanup role on retirement.
+
+## Stage 5 Junior document checks
+
+This first application increment runs the four synthetic utility bills in ONBOARDING.md through a private Lambda function. ACXD can explain policy but the service decides the evidence step. No public URL, uploads, child data, identity decisions, database writes or Connect routes. Lambda uses the existing seven-day log group for outcome codes. The fixed fixture clock is independent of the real expiry. No user input is printed.
+
+From the main checkout verify the live sandbox and generate an administrator upload.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-junior.config"
+export SSO_REGION=us-east-1
+uv run --frozen python -m pipeline.app_access prepare --primary-region "$SSO_REGION"
+uv run --frozen cfn-lint -t .release/app-deploy.local.yaml -r "$SSO_REGION"
+```
+
+In the primary region upload the private file as connect-acxd-app-access. Review three one-hour permission sets and three assignments to the existing demo user. This separates sessions while relying on explicit human review for approval. Review both named service roles. CloudFormation can manage one function and pass its runtime role to Lambda. Runtime can write logs only. Track the untagged assignments under the access stack with the sandbox expiry. Alternatively, in a separate administrator shell use the following.
+
+```sh
+aws cloudformation deploy --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --stack-name connect-acxd-app-access --template-file .release/app-deploy.local.yaml \
+  --capabilities CAPABILITY_NAMED_IAM --no-execute-changeset
+# Review the eight additions before executing.
+aws cloudformation execute-change-set --profile "$ADMIN_PROFILE" --region "$SSO_REGION" \
+  --change-set-name "$CHANGE_SET_ARN"
+```
+
+After CREATE_COMPLETE verify profiles from the main checkout. Use the clean release worktree for plan and apply with the same private target.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-app.config"
+uv run --frozen python -m pipeline.app_access check
+export TARGET="$PWD/.release/target.local.json" STAGE=app
+# In the clean release worktree
+AWS_PROFILE=connect-acxd-app-planner make plan
+# Only after explicit approval of the plan digest
+AWS_PROFILE=connect-acxd-app-approver APPROVAL="$APPROVED_DIGEST" make apply
+AWS_PROFILE=connect-acxd-app-planner make plan
+# Back in the main checkout after verifying the deployment
+uv run --frozen python -m pipeline.app_smoke
+```
+
+Before execution check regional Lambda concurrency headroom for two reserved executions. Four synchronous calls at 128 MiB and three seconds each allow at most 1.5 GB-seconds of configured handler time per smoke run, plus requests and log charges. Check current regional pricing and budget headroom before testing. Reserved concurrency limits parallelism, not total invocations. Do not enable public traffic. Review the prior template for rollback. At expiry the permission sets stop deployment writes and test invocations. Read-only checks remain. Remove the app stack with authorised cleanup credentials before removing the service roles and sandbox. Expiry does not schedule deletion.

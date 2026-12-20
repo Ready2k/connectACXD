@@ -239,7 +239,7 @@ def inventory(cf, c, stage, fingerprint, role):
         stack=current["StackId"],
         resources=sorted(resources, key=lambda r: r["LogicalResourceId"]),
         fingerprint=fingerprint,
-        expires=c["expires_utc"] if stage == "junior" else None,
+        expires=c["expires_utc"] if stage in ("junior", "app") else None,
     )
 
 
@@ -328,6 +328,8 @@ def main():
 
     bootstrap = deps.get("bootstrap", {}).get("outputs", {})
     role = bootstrap["ExecutionRole"] if stage == "junior" else None
+    if stage == "app":
+        role = f"arn:aws:iam::{c['account']}:role/connect-acxd/app/ConnectACXDJuniorAppExecution"
     fingerprint = f"junior-v1 {stage} {checksum} {digest(c)} {digest(deps)}"
     if args.operation == "destroy":
         record = json.loads((OUT / "junior.inventory.json").read_text())
