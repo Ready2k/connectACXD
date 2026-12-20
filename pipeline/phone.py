@@ -27,10 +27,7 @@ def issue(db, table, end):
     return " ".join(code[i:i+4] for i in range(0, 16, 4))
 
 
-def main():
-    parser = argparse.ArgumentParser()
-    parser.add_argument("operation", choices=("issue", "revoke"))
-    args = parser.parse_args()
+def tester():
     c = json.loads(Path(".release/target.local.json").read_text())
     validate(c, stage="hosting")
     os.environ["AWS_CONFIG_FILE"] = str(Path.home() / ".aws/connect-acxd-hosting.config")
@@ -41,6 +38,14 @@ def main():
             "Unexpected tester role")
     db = session.client("dynamodb", config=config)
     table = "connect-demos-junior-phone-session"
+    return c, db, table
+
+
+def main():
+    parser = argparse.ArgumentParser()
+    parser.add_argument("operation", choices=("issue", "revoke"))
+    args = parser.parse_args()
+    c, db, table = tester()
     if args.operation == "issue":
         require(sys.stdout.isatty(), "Display codes in a private interactive terminal only")
         print(issue(db, table, int(datetime.fromisoformat(c["expires_utc"]).timestamp())))

@@ -106,4 +106,10 @@ class Hosting(TestCase):
             self.assertIn("dynamodb:LeadingKeys", str(access[name]))
             self.assertNotIn("sandbox-applications", str(access[name]))
         self.assertIn("aws:ResourceTag/Component", str(access["Execution"]))
+        statements = access["Execution"]["Properties"]["Policies"]
+        tagging = [rule for policy in statements for rule in policy["PolicyDocument"]["Statement"]
+                   if "/tags/arn%3Aaws%3Aapigateway%3A" in str(rule["Resource"])]
+        self.assertEqual(len(tagging), 1)
+        self.assertEqual(set(tagging[0]["Action"]), {"apigateway:GET", "apigateway:PUT"})
+        self.assertTrue(tagging[0]["Resource"].endswith("%3A%3A%2Frestapis%2F*"))
         self.assertNotIn("DataTraceEnabled: true", template_body("hosting"))
