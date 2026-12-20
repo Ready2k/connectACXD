@@ -118,9 +118,12 @@ class Foundation(unittest.TestCase):
                 {"Owner", "CostCenter", "Demo", "Project", "Component", "Environment", "ManagedBy"}
                 <= tags.keys()
             )
-            self.assertEqual("ExpiresAt" in tags, stage in ("junior", "app", "mobile", "hosting"))
+            self.assertEqual("ExpiresAt" in tags, stage in ("junior", "app", "mobile", "hosting", "voice"))
             for resource in template["Resources"].values():
-                self.assertFalse(resource["Type"].startswith("AWS::Connect::"))
+                if stage == "voice":
+                    self.assertEqual(resource["Type"], "AWS::Connect::ContactFlow")
+                else:
+                    self.assertFalse(resource["Type"].startswith("AWS::Connect::"))
             if stage == "junior":
                 self.assertEqual(
                     {r["Type"] for r in template["Resources"].values()},

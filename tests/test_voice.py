@@ -39,3 +39,34 @@ class VoiceTests(unittest.TestCase):
         self.assertEqual(request["ClientToken"], ids[2])
         with self.assertRaises(ValueError):
             audio_request(ids[0], "untrusted", ids[2])
+
+    def test_flow_access(self):
+        import yaml
+        from pathlib import Path
+        access = yaml.load(Path("infra/access/voice-deploy.yaml").read_text(),
+                           Loader=yaml.BaseLoader)["Resources"]
+        self.assertEqual(len(access), 7)
+        self.assertNotIn("ExecuteChangeSet", str(access["Planner"]))
+        self.assertNotIn("CreateChangeSet", str(access["Approver"]))
+        self.assertNotIn("iam:PassRole", str(access["Tester"]))
+        for forbidden in ("StartWebRTCContact", "GetSecretValue", "UpdateContactFlow",
+                          "AssociatePhoneNumberContactFlow", "UpdateInstance"):
+            self.assertNotIn(forbidden, str(access))
+        self.assertIn("aws:ResourceTag/Component", str(access["Execution"]))
+
+    def test_isolated_audio(self):
+        import yaml
+        import json
+        from pipeline.release import template_body
+        resources = yaml.load(template_body("voice"), Loader=yaml.BaseLoader)["Resources"]
+        self.assertEqual(list(resources), ["AudioCheck"])
+        flow = json.loads(resources["AudioCheck"]["Properties"]["Content"])
+        actions = flow["Actions"]
+        self.assertEqual([a["Type"] for a in actions],
+                         ["TagContact", "MessageParticipant", "DisconnectParticipant"])
+        self.assertEqual(len(actions[0]["Parameters"]["Tags"]), 6)
+        self.assertEqual(flow["StartAction"], "tag")
+        for action, dest in zip(actions, ["welcome", "end"]):
+            self.assertEqual(action["Transitions"]["NextAction"], dest)
+            self.assertEqual(action["Transitions"]["Errors"][0]["NextAction"], "end")
+        self.assertEqual(actions[-1]["Transitions"], {})

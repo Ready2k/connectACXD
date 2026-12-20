@@ -303,3 +303,20 @@ The offline [StartWebRTCContact](https://docs.aws.amazon.com/connect/latest/APIR
 Before deployment, review separate planner, approver and runtime permissions, an isolated flow with bounded disconnect and error exits, and authenticated-page-only microphone and network policy changes. Keep the login page locked down. Test adult audio only, interruption, mute, disconnect, timeout, denied calls and redacted Omni telemetry. Verify kill switch and drain contacts before removing owned flow resources. Preserve the external instance and Stage 7 fallback.
 
 The reference card in finops/junior.json gives USD 0.144 per three minutes and USD 1.44 per ten such calls for voice and web audio alone. Reprice in Oregon and include hosting, monitoring and any extra services before approving calls. The monthly alert does not enforce admission.
+
+#### Stage 8 access and isolated audio check
+
+Use the preceding hosting planner configuration and verified hosting inventory. Run the first command with the Identity Center primary region. Install the private rendered template as connect-acxd-voice-access there with named IAM acknowledgement. Keep the generated template and SSO configuration private.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-hosting.config"
+uv run --frozen python -m pipeline.app_access prepare --stage voice --primary-region us-east-1
+# After access stack completion
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-voice.config" STAGE=voice
+uv run --frozen python -m pipeline.app_access check --stage voice
+AWS_PROFILE=connect-acxd-voice-planner make plan
+# Only after independent review of the printed digest
+AWS_PROFILE=connect-acxd-voice-approver APPROVAL="$APPROVED_DIGEST" make apply
+```
+
+One existing user receives three one-hour roles. Planning and execution are separate sessions with human approval. Tester can inspect the voice stack and tagged flow. No call, microphone, ACXD credential or routing access is granted. The CloudFormation role supports flow creation and rollback, without content edits. Tagging uses required request tags on the instance's contact-flow namespace, so review for exactly one new AudioCheck resource. Reject imports, replacements or changes to existing resources. Verify flow content and tags via DescribeContactFlow before use. This check only plays a greeting then disconnects. No live conversation or billable test is scheduled. At expiry remove the isolated stack with the cleanup identity before the access stack. Expiry conditions on writes do not remove the stacks or disable a published flow.

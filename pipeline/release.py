@@ -261,7 +261,7 @@ def inventory(cf, c, stage, fingerprint, role):
         stack=current["StackId"],
         resources=sorted(resources, key=lambda r: r["LogicalResourceId"]),
         fingerprint=fingerprint,
-        expires=c["expires_utc"] if stage in ("junior", "app", "mobile", "hosting") else None,
+        expires=c["expires_utc"] if stage in ("junior", "app", "mobile", "hosting", "voice") else None,
     )
 
 
@@ -350,6 +350,8 @@ def main():
 
     bootstrap = deps.get("bootstrap", {}).get("outputs", {})
     role = bootstrap["ExecutionRole"] if stage == "junior" else None
+    if stage == "voice":
+        role = f"arn:aws:iam::{c['account']}:role/connect-acxd/voice/ConnectACXDJuniorVoiceExecution"
     if stage == "hosting":
         role = f"arn:aws:iam::{c['account']}:role/connect-acxd/hosting/ConnectACXDJuniorHostingExecution"
     if stage == "mobile":
