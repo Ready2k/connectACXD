@@ -338,3 +338,7 @@ make probe
 ```
 
 This checks read access only. Keep AI processing and publication disabled pending approval. The permission set limits secret retrieval by time. The Connect profile and API key require separate removal. Revoke the key in Designer before retiring the reader stack and unassign the dedicated bootstrap profile once an administrator recovery path is confirmed.
+
+#### Unpublished Designer draft
+
+Use the draft identity above and run `uv run --frozen python -m pipeline.release draft-plan --target .release/target.local.json`. Review the source, empty workspace, two creates and digest. After independent approval replace draft-plan with draft-apply and append `--approval "$APPROVED_DIGEST"`. This creates a flow and application only. No builds, publication, inference, real data or calls. The prompt is a proposed behaviour. Test before any activation. A partial create stops processing. Compare the private inventory and actual workspace before recovery. An authorised workspace administrator can remove only the confirmed owned unpublished application and then its flow. Preserve evidence and never retry a timed-out create blindly.

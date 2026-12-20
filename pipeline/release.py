@@ -297,7 +297,7 @@ def destroy_sandbox(cf, c, fingerprint, role, approved, record):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "operation", choices=["package", "validate", "plan", "apply", "verify", "probe", "destroy"]
+        "operation", choices=["package", "validate", "plan", "apply", "verify", "probe", "draft-plan", "draft-apply", "destroy"]
     )
     parser.add_argument("--target", type=Path)
     parser.add_argument("--stage", choices=list(STACKS))
@@ -312,14 +312,15 @@ def main():
         print(path)
         return
     require(args.target, "Supply --target")
+    designer = args.operation in ("probe", "draft-plan", "draft-apply")
     c = json.loads(args.target.read_text())
     validate(c, allow_expired=args.operation == "destroy",
-             stage="voice" if args.operation == "probe" else args.stage)
+             stage="voice" if designer else args.stage)
     if args.operation == "validate":
         print("Target syntax and expiry checked offline")
         return
 
-    stage = "bootstrap" if args.operation == "probe" else args.stage
+    stage = "bootstrap" if designer else args.stage
     require(stage, "Supply --stage")
     require(args.operation != "destroy" or stage == "junior", "Only the sandbox can be removed")
     checksum, data = bundle()
@@ -335,7 +336,7 @@ def main():
         return session.client(service, config=settings)
 
     cf, deps = preflight(client, c, stage)
-    if args.operation == "probe":
+    if designer:
         require(c["workspace_id"], "Set workspace_id to probe ACXD")
         secret = check_stack(stack(cf, stage), c, stage)["SecretArn"]
         prefix = f"arn:aws:sts::{c['account']}:assumed-role/AWSReservedSSO_ConnectACXDJuniorDesignerDraft_"
@@ -344,14 +345,27 @@ def main():
         versions = secrets.describe_secret(SecretId=secret).get("VersionIdsToStages", {})
         require(any("AWSCURRENT" in labels for labels in versions.values()),
                 "No current Junior workspace credential. Complete first-key provisioning.")
-        value = secrets.get_secret_value(SecretId=secret, VersionStage="AWSCURRENT")["SecretString"]
+        version = next(key for key, labels in versions.items() if "AWSCURRENT" in labels)
+        plan_file = OUT / "designer.plan.json"
+        change = dict(bundle=checksum, target=digest(c), credential=digest([secret, version]),
+                      operations=["CreateFlow", "CreateApplication"], initial="empty")
+        if args.operation != "probe":
+            require(not (OUT / "designer.inventory.json").exists(), "Review previous draft attempt")
+        if args.operation == "draft-apply":
+            require(plan_file.exists() and json.loads(plan_file.read_text()) == change
+                    and args.approval == digest(change), "Review and approve the exact Designer plan")
+        value = secrets.get_secret_value(SecretId=secret, VersionId=version,
+                                         VersionStage="AWSCURRENT")["SecretString"]
         subprocess.run(
-            ["node", "acxd/probe.mjs", c["region"], c["workspace_id"]],
+            ["node", "acxd/probe.mjs", c["region"], c["workspace_id"], args.operation, args.approval or ""],
             input=value,
             text=True,
             check=True,
-            timeout=35,
+            timeout=85,
         )
+        if args.operation == "draft-plan":
+            save(plan_file, change)
+            print("CreateFlow and CreateApplication only. Review SHA-256", digest(change))
         return
 
     bootstrap = deps.get("bootstrap", {}).get("outputs", {})
