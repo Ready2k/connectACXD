@@ -161,7 +161,9 @@ def handle(event):
 def handler(event, context):
     try:
         response = handle(event)
-    except Exception:
+    except Exception as error:
         response = reply(503)
+        # Class name only. Messages can carry request values or identifiers.
+        print(json.dumps({"event": "junior.hosting.error", "type": type(error).__name__}))
     print(json.dumps({"event": "junior.hosting", "status": response["statusCode"]}))
     return response

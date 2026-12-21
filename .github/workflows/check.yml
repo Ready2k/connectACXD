@@ -17,6 +17,7 @@ jobs:
         with:
           version: '0.8.22'
           python-version: '3.12'
+      - run: npm audit --package-lock-only --audit-level=high
       - run: make package
       - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:

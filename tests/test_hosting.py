@@ -99,6 +99,13 @@ class Hosting(TestCase):
         self.assertEqual(self.request({"fixture":"matching"})["statusCode"], 401)
         self.ns["mobile"].assert_not_called()
 
+    def test_failure_logs_type_only(self):
+        self.login()
+        self.ns["mobile"].side_effect = ValueError("private-detail")
+        self.assertEqual(self.request({"fixture": "old"})["statusCode"], 503)
+        self.assertIn('"type": "ValueError"', self.log.getvalue())
+        self.assertNotIn("private-detail", self.log.getvalue())
+
     def test_access_scope(self):
         access = yaml.load(Path("infra/access/hosting-deploy.yaml").read_text(),
                            Loader=yaml.BaseLoader)["Resources"]

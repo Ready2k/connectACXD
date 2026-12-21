@@ -93,6 +93,22 @@ class LaptopCall(TestCase):
         self.assertEqual(self.call.contact, "test-contact")
         self.api.stop_contact.assert_called_once()
 
+    def test_network_failure_falls_back_to_stop(self):
+        from unittest.mock import patch
+        from botocore.exceptions import ReadTimeoutError
+        self.call.contact = "test-contact"
+        self.api.describe_contact.side_effect = ReadTimeoutError(endpoint_url="https://example.invalid")
+        with patch("pipeline.laptop.time.sleep"):
+            self.assertTrue(self.call.finish())
+        self.api.stop_contact.assert_called_once()
+
+    def test_network_failure_on_stop_keeps_contact(self):
+        from botocore.exceptions import EndpointConnectionError
+        self.call.contact = "test-contact"
+        self.api.stop_contact.side_effect = EndpointConnectionError(endpoint_url="https://example.invalid")
+        self.assertFalse(self.call.stop())
+        self.assertEqual(self.call.contact, "test-contact")
+
     def test_uncertain_start_blocks_replay(self):
         self.api.start_web_rtc_contact.side_effect = TimeoutError
         with self.assertRaises(TimeoutError):

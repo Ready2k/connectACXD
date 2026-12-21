@@ -12,7 +12,7 @@ from uuid import uuid4
 
 import boto3
 from botocore.config import Config
-from botocore.exceptions import ClientError
+from botocore.exceptions import BotoCoreError, ClientError
 
 from .config import require
 from .voice import audio_request
@@ -77,6 +77,9 @@ class Call:
                 if code not in ("ContactNotFoundException", "ResourceNotFoundException"):
                     print("Stop unconfirmed. Check the contact in Connect.", flush=True)
                     return False
+            except BotoCoreError:  # Timeouts and lost credentials leave the outcome unknown.
+                print("Stop unconfirmed. Check the contact in Connect.", flush=True)
+                return False
             self.contact = None
             return True
 
@@ -93,7 +96,7 @@ class Call:
                     if result["Contact"].get("DisconnectTimestamp"):
                         self.contact = None
                         return True
-                except ClientError:
+                except (BotoCoreError, ClientError):
                     continue
         return self.stop()
 
