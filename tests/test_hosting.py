@@ -123,4 +123,6 @@ class Hosting(TestCase):
         self.assertEqual(len(tagging), 1)
         self.assertEqual(set(tagging[0]["Action"]), {"apigateway:GET", "apigateway:PUT"})
         self.assertTrue(tagging[0]["Resource"].endswith("%3A%3A%2Frestapis%2F*"))
+        self.assertEqual(tagging[0]["Condition"]["StringEqualsIfExists"]["aws:ResourceTag/Component"],
+                         "hosting")
         self.assertNotIn("DataTraceEnabled: true", template_body("hosting"))

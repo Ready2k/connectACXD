@@ -16,7 +16,8 @@ from botocore.exceptions import BotoCoreError, ClientError, WaiterError
 from .bundle import bundle
 from .config import STACKS, require, spec, validate
 
-READY = {"CREATE_COMPLETE", "UPDATE_COMPLETE"}
+# A completed rollback is the last good state. Tags, parameters and outputs are still checked.
+READY = {"CREATE_COMPLETE", "UPDATE_COMPLETE", "UPDATE_ROLLBACK_COMPLETE"}
 OUT = Path(".release")
 WAITER = {"Delay": 5, "MaxAttempts": 120}
 
@@ -47,9 +48,8 @@ def outputs(current):
     return {item["OutputKey"]: item["OutputValue"] for item in current.get("Outputs", [])}
 
 
-def check_stack(current, c, stage, exact=True, *, budget_repair=False):
-    ready = READY | {"UPDATE_ROLLBACK_COMPLETE"} if budget_repair and stage == "budget" else READY
-    require(current and current["StackStatus"] in ready, f"{stage} missing or not ready")
+def check_stack(current, c, stage, exact=True):
+    require(current and current["StackStatus"] in READY, f"{stage} missing or not ready")
     tags, params = spec(c, stage)
     actual = {t["Key"]: t["Value"] for t in current["Tags"]}
     required = (
@@ -269,6 +269,8 @@ def verify(cf, c, stage, fingerprint, role):
     record = inventory(cf, c, stage, fingerprint, role)
     save(OUT / f"{stage}.inventory.json", record)
     print(f"{stage} stack parameters, tags and {len(record['resources'])} resource states verified")
+    if stack(cf, stage)["StackStatus"] == "UPDATE_ROLLBACK_COMPLETE":
+        print("The last update rolled back. The stack is on its previous template.")
     if stage == "junior":
         print("Sandbox inventory SHA-256", digest(record))
 

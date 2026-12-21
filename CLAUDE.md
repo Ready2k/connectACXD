@@ -24,7 +24,7 @@ node acxd/validate.mjs
 uv run --frozen python -m pipeline.laptop   # preview on 127.0.0.1:8788; run `npm run laptop` first
 ```
 
-There is no Python linter or formatter configured. CI (`.github/workflows/check.yml`) runs `npm audit` then `make package`.
+There is no Python linter or formatter configured. CI (`.github/workflows/check.yml`) runs `npm audit`, `pip-audit` on the uv lock, then `make package`.
 
 `make package` and every `plan`/`apply`/`verify`/`destroy` fail on uncommitted changes under the release inputs (`INPUTS` in `pipeline/bundle.py`, which includes `tests/`, `infra/`, `pipeline/` and `acxd/`).
 

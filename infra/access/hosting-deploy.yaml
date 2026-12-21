@@ -167,6 +167,11 @@ Resources:
               - Effect: Allow
                 Action: [apigateway:GET, apigateway:PUT]
                 Resource: !Sub 'arn:aws:apigateway:${ConnectRegion}::/tags/arn%3Aaws%3Aapigateway%3A${ConnectRegion}%3A%3A%2Frestapis%2F*'
+                Condition:
+                  StringEqualsIfExists:
+                    aws:ResourceTag/Project: connect-demos
+                    aws:ResourceTag/Demo: junior-accounts
+                    aws:ResourceTag/Component: hosting
               # REST v1 child resources inherit their API tags for IAM.
               - Effect: Allow
                 Action: [apigateway:GET, apigateway:POST, apigateway:PUT, apigateway:PATCH, apigateway:DELETE]

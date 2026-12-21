@@ -77,6 +77,10 @@ Resources:
                     aws:RequestTag/Environment: sandbox
                     aws:RequestTag/Component: voice
                     aws:RequestTag/ExpiresAt: !Ref ExpiresAt
+                  StringEqualsIfExists:
+                    aws:ResourceTag/Project: connect-demos
+                    aws:ResourceTag/Demo: junior-accounts
+                    aws:ResourceTag/Component: voice
                   DateLessThan:
                     aws:CurrentTime: !Ref ExpiresAt
               - Effect: Allow

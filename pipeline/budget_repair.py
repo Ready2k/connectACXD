@@ -41,7 +41,7 @@ def inspect_stack(cf, arn, c):
     require(actual.items() <= tags.items(), "Unexpected or conflicting stack tags")
     desired = [dict(Key=k, Value=v) for k, v in tags.items()]
     # Validate all other ownership evidence before a one-time tag repair.
-    check_stack(dict(stack, Tags=desired), c, "budget", budget_repair=True)
+    check_stack(dict(stack, Tags=desired), c, "budget")
     inventory = cf.list_stack_resources(StackName=arn)
     resources = inventory["StackResourceSummaries"]
     require(not inventory.get("NextToken") and len(resources) == 1
