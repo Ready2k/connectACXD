@@ -21,15 +21,15 @@ class BudgetRepair(TestCase):
         self.assertEqual(ce["Action"], ["ce:ListCostAllocationTags", "ce:UpdateCostAllocationTagsStatus"])
         self.assertNotIn("cloudformation:DeleteStack", cf["Action"])
 
-    def test_rollback_only_accepted_for_budget_repair(self):
+    def test_completed_rollback_accepted_but_failed_is_not(self):
         from pipeline.release import check_stack
         stack = dict(ready("budget"), StackStatus="UPDATE_ROLLBACK_COMPLETE")
-        check_stack(stack, target(), "budget", budget_repair=True)
-        with self.assertRaises(ValueError):
-            check_stack(stack, target(), "budget")
+        check_stack(stack, target(), "budget")
+        with self.assertRaisesRegex(ValueError, "parameter mismatch"):
+            check_stack(stack, dict(target(), monthly_usd="21"), "budget")
         stack["StackStatus"] = "UPDATE_ROLLBACK_FAILED"
         with self.assertRaises(ValueError):
-            check_stack(stack, target(), "budget", budget_repair=True)
+            check_stack(stack, target(), "budget")
 
     def test_billing_keys(self):
         ce = Mock()

@@ -16,6 +16,13 @@ class LaptopAccess(TestCase):
         self.assertEqual(scoped["Condition"]["DateLessThan"]["aws:CurrentTime"], "ExpiresAt")
         self.assertEqual(set(scoped["Action"]), {"connect:DescribeContact", "connect:StopContact"})
 
+    def test_tagging_cannot_claim_other_components(self):
+        access = yaml.load(Path("infra/access/laptop-deploy.yaml").read_text(),
+                           Loader=yaml.BaseLoader)["Resources"]
+        grant = access["Execution"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"][0]
+        self.assertIn("connect:TagResource", grant["Action"])
+        self.assertEqual(grant["Condition"]["StringEqualsIfExists"]["aws:ResourceTag/Component"], "laptop")
+
     def test_separate_roles(self):
         access = yaml.load(Path("infra/access/laptop-deploy.yaml").read_text(),
                            Loader=yaml.BaseLoader)["Resources"]

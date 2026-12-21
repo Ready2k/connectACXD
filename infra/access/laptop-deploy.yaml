@@ -82,6 +82,10 @@ Resources:
                     aws:RequestTag/Environment: sandbox
                     aws:RequestTag/Component: laptop
                     aws:RequestTag/ExpiresAt: !Ref ExpiresAt
+                  StringEqualsIfExists:
+                    aws:ResourceTag/Project: connect-demos
+                    aws:ResourceTag/Demo: junior-accounts
+                    aws:ResourceTag/Component: laptop
                   DateLessThan:
                     aws:CurrentTime: !Ref ExpiresAt
               - Effect: Allow

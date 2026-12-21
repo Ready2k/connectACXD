@@ -52,7 +52,9 @@ class VoiceTests(unittest.TestCase):
         for forbidden in ("StartWebRTCContact", "GetSecretValue", "UpdateContactFlow",
                           "AssociatePhoneNumberContactFlow", "UpdateInstance"):
             self.assertNotIn(forbidden, str(access))
-        self.assertIn("aws:ResourceTag/Component", str(access["Execution"]))
+        grant = access["Execution"]["Properties"]["Policies"][0]["PolicyDocument"]["Statement"][0]
+        self.assertIn("connect:TagResource", grant["Action"])
+        self.assertEqual(grant["Condition"]["StringEqualsIfExists"]["aws:ResourceTag/Component"], "voice")
 
     def test_isolated_audio(self):
         import yaml

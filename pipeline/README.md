@@ -17,7 +17,7 @@ cp -n pipeline/target.example.json .release/target.local.json
 make validate
 ```
 
-Checks install locked dependencies, lint six templates in eu-west-2, us-east-1 and us-west-2, exercise mocked AWS paths, serialise the ACXD draft through an in-memory SDK transport and print [cost scenarios](../finops/README.md). No AWS credentials are needed. The [CI example](../.github/workflows/check.yml) only builds and tests. A clean checkout produces `.release/<sha256>.zip` with the commit, file digests, dependency locks, infrastructure, tests, cost model and ACXD sources. The ZIP is release evidence. Each runner rebuilds it from the same Git revision and verifies the digest through the plan binding. Never execute uploaded code.
+Checks install locked dependencies, lint the CloudFormation templates in eu-west-2, us-east-1 and us-west-2, exercise mocked AWS paths, serialise the ACXD draft through an in-memory SDK transport and print [cost scenarios](../finops/README.md). No AWS credentials are needed. The [CI example](../.github/workflows/check.yml) only builds and tests. A clean checkout produces `.release/<sha256>.zip` with the commit, file digests, dependency locks, infrastructure, tests, cost model and ACXD sources. The ZIP is release evidence. Each runner rebuilds it from the same Git revision and verifies the digest through the plan binding. Never execute uploaded code.
 
 ## Choose the protected target
 
