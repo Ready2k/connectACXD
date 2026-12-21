@@ -43,7 +43,73 @@ function art(){
  <path d="M148 52l5 4 6-7m11 11 5 4 6-7" stroke="#10483d" stroke-width="2" fill="none"/></g>
  <path fill="#d4fb82" d="M32 42q12 0 12-15 0 15 12 15-12 0-12 15 0-15-12-15M306 126q14 0 14-17 0 17 14 17-14 0-14 17 0-17-14-17"/></svg></div>`
 }
+let stopMic=()=>{}
+function micPage(){
+ page(1,'Check your microphone','Adults only. Say “hello” away from other people. Audio stays on this device and is never saved. The check stops after 10 seconds.')
+ add('<div class="note"><label for="level">Microphone level</label><meter style="width:100%;height:30px" id="level" min="0" max="1" value="0"></meter><p role="status">Ready when you are.</p></div>')
+ const status=root.querySelector('[role=status]'),level=root.querySelector('meter')
+ const start=button('Start microphone check',()=>checkMic(start,status,level))
+ button('Continue without voice',bills,'ghost')
+ reset()
+}
+async function checkMic(start,status,level){
+ if(document.hidden)return
+ status.textContent='Allow microphone access to begin.'
+ let active=true,stream,context,timer,frame,heard=false
+ const release=s=>s?.getTracks().forEach(track=>track.stop())
+ const stop=(message='Microphone check stopped.')=>{
+  if(!active)return
+  active=false
+  clearTimeout(timer)
+  cancelAnimationFrame(frame)
+  release(stream)
+  context?.close().catch(()=>{})
+  level.value=0
+  start.textContent='Check again'
+  start.onclick=()=>checkMic(start,status,level)
+  status.textContent=message
+  stopMic=()=>{}
+ }
+ stopMic=()=>stop()
+ start.textContent='Stop check'
+ start.onclick=()=>stop()
+ timer=setTimeout(()=>stop('Permission timed out. You can try again.'),30000)
+ try{
+  if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia)throw Error()
+  context=new AudioContext()
+  const ready=context.resume()
+  ready.catch(()=>stop('Audio unavailable. Continue by tapping.'))
+  const input=await navigator.mediaDevices.getUserMedia({audio:true,video:false})
+  if(!active){release(input);return}
+  stream=input
+  clearTimeout(timer)
+  timer=setTimeout(()=>stop(heard?'Sound detected. Microphone off.':'No sound detected. Check your input and try again.'),10000)
+  stream.getAudioTracks()[0].onended=()=>stop()
+  await ready
+  if(!active)return
+  const analyser=context.createAnalyser()
+  context.createMediaStreamSource(stream).connect(analyser)
+  const samples=new Uint8Array(analyser.fftSize)
+  status.textContent='Listening locally. Say “hello”.'
+  function draw(){
+   if(!active)return
+   analyser.getByteTimeDomainData(samples)
+   let peak=0
+   for(const sample of samples)peak=Math.max(peak,Math.abs(sample-128))
+   level.value=Math.min(1,peak/64)
+   if(peak>5&&!heard){heard=true;status.textContent='Sound detected. Listening locally.'}
+   frame=requestAnimationFrame(draw)
+  }
+  draw()
+ }catch(error){
+  stop(error.name==='NotAllowedError'?'Microphone access denied. Continue by tapping.':'Microphone unavailable. Continue by tapping.')
+ }
+}
+document.querySelector('#exitDemo')?.addEventListener('click',()=>stopMic())
+window.addEventListener('pagehide',()=>stopMic())
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stopMic()})
 function page(step,title,copy){
+ stopMic()
  run++
  root.innerHTML=(step?'<div class="bar">'+[1,2,3].map(n=>'<i class="'+(n<=step?'on':'')+'"></i>').join('')+'</div>':'')+
  '<div class="label">'+(step?['','01 / Parent','02 / Child','03 / Parent'][step]:'Junior account')+'</div><h1 tabindex="-1">'+title+'</h1><p>'+copy+'</p>'
@@ -67,6 +133,7 @@ function home(){
 }
 function bills(){
  page(1,'Check your address','Choose a sample utility bill in your name, at your address and issued within 90 days.')
+ button('Adult microphone check · optional',micPage,'ghost')
  for(const [id,title,desc] of [['cropped','Cropped bill','Top of the page missing'],['old','Older bill','Issued 91 days ago'],['other','Different name','Issued to another person'],['matching','Matching bill','Issued 90 days ago']])
  button(title+'<span class="sub">'+desc+'</span>',()=>check(id),'choice')
  reset()

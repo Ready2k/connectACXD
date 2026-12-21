@@ -23,6 +23,12 @@ Both lists remained empty after each test. The API never reached CreateApplicati
 
 The workspace audit view showed earlier identifier errors for a hyphenated name. It did not show the later 403s at review time. The observed change in error text does not identify the missing permission. Do not infer a requirement for broader privileges from it.
 
+## Read-only access review
+
+Designer Admin showed 146 checkboxes in the expanded role editor. Exactly six were checked, matching the baseline. Applications and Flows both offered Add conditional logic. No en-GB restriction was visible. Create a canvas, Publish canvases, language updates, translation updates and resource tag updates were unchecked.
+
+GetProgrammaticUser succeeded with the draft key and confirmed one workspace assignment matching both the target workspace ID and the custom role ID displayed in Designer Admin. Account admin was unchecked in the UI. GetRolePermissions (studio), GetRole, ListRoles and ListProgrammaticUsers each returned HTTP 403 with that key. The UI confirms the saved selections. The underlying permission IDs, evaluation conditions and dependency chain remain unverified. ListApplications and ListFlows again returned empty results. No new CreateFlow request was sent.
+
 ## Operator notes
 
 Keep workspace IDs, AWS account details, keys and local receipts out of this report. Preserve the failed inventory and reconcile live state before another attempt. Use the original reviewed revision for an unchanged retry. New release inputs need a new plan. Do not run the permission tests as part of routine deployment.

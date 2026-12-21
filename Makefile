@@ -17,6 +17,7 @@ lint:
 sdk:
 	npm ci --ignore-scripts --no-fund --no-audit
 	node acxd/validate.mjs
+	node --test tests/mobile-mic.mjs
 
 estimate:
 	python3 finops/estimate.py

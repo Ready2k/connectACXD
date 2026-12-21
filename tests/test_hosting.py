@@ -55,13 +55,17 @@ class Hosting(TestCase):
         self.cookie = cookie.split(";")[0]
 
     def test_login_replay_check_logout(self):
-        self.assertIn("Access code", self.request()["body"])
+        login = self.request()
+        self.assertIn("Access code", login["body"])
+        self.assertIn("microphone=()", login["headers"]["Permissions-Policy"])
         self.assertEqual(self.request({"fixture": "old"})["statusCode"], 401)
         self.ns["mobile"].assert_not_called()
         self.login()
         self.assertEqual(self.request({"code": self.code})["statusCode"], 401)
         page = self.request()
         self.assertIn("Sign out", page["body"])
+        self.assertEqual(page["headers"]["Permissions-Policy"],
+                         "camera=(), microphone=(self), geolocation=()")
         self.assertNotIn("fetch('/check'", page["body"])
         self.assertIn("nonce-", page["headers"]["Content-Security-Policy"])
         self.ns["mobile"].return_value = dict(policy="v1", outcome="retake", message="Retry")

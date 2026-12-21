@@ -149,7 +149,9 @@ def handle(event):
             return reply(503)
         page = page.replace("fetch('/check',", "fetch(location.pathname,")
         page = page.replace("if(!r.ok)", "if(r.status===401){location.reload();return} if(!r.ok)")
-        return reply(200, page.replace("</main>", SIGN_OUT + "</main>"), True)
+        response = reply(200, page.replace("</main>", SIGN_OUT + "</main>"), True)
+        response["headers"]["Permissions-Policy"] = "camera=(), microphone=(self), geolocation=()"
+        return response
     if result.get("policy") != "v1" or result.get("outcome") not in (
             "retake", "replace", "review", "address_complete"):
         return reply(503)

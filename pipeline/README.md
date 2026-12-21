@@ -346,3 +346,9 @@ Use the draft identity above and run `uv run --frozen python -m pipeline.release
 #### Voice reservations (offline only)
 
 `pipeline.voice_meter.reserve` tests a single DynamoDB transaction for UTC portfolio and Junior monthly allowances, a daily call count, one time-limited lease and replay protection. The test amounts are fixtures. No meter is provisioned. Before wiring a caller, authenticate the phone session, verify the isolated flow, supply server-side pricing and pre-funded limits, and enforce disconnect before lease expiry. Fail closed on any exception. Reconcile reservations including ambiguous writes and prevent monthly resets from bypassing in-flight usage. A lease cannot terminate a call or cap AWS billing.
+
+#### Stage 8 · Phone microphone preflight
+
+Review the hosting and mobile updates separately. Apply hosting first so only the authenticated HTML response allows same-origin microphone access. Login and error responses retain the deny policy. Roll back the mobile UI first if needed. No Connect contact or new AWS resource is needed for this device check.
+
+On a test phone, sign in and choose Get started, then Adult microphone check. In a quiet space without bystanders, select Start microphone check and say “hello”. Verify the meter responds and the microphone indicator clears after ten seconds, on Stop check, when backgrounded and before leaving the parent screen. Deny permission and confirm Continue without voice returns to sample bills. The meter measures signal level only. It does not record, upload or identify speech. The automated tests use simulated samples and cannot verify device behaviour.
