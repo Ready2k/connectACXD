@@ -6,6 +6,7 @@ import re
 import time
 
 import boto3
+from botocore.config import Config
 
 from .phone import issue, tester
 from .config import require
@@ -14,7 +15,11 @@ from .config import require
 def main():
     c, db, table = tester()
     planner = boto3.Session(profile_name="connect-acxd-hosting-planner", region_name=c["region"])
-    stack = planner.client("cloudformation").describe_stacks(
+    settings = Config(ignore_configured_endpoint_urls=True, retries={"total_max_attempts": 3})
+    arn = planner.client("sts", config=settings).get_caller_identity()["Arn"]
+    require(arn.startswith(f"arn:aws:sts::{c['account']}:assumed-role/AWSReservedSSO_ConnectACXDJuniorHostingPlanner_"),
+            "Unexpected planner role")
+    stack = planner.client("cloudformation", config=settings).describe_stacks(
         StackName="connect-demos-junior-hosting")["Stacks"][0]
     require(stack["StackId"].split(":")[4] == c["account"] and
             stack["StackStatus"] in ("CREATE_COMPLETE", "UPDATE_COMPLETE"), "Unexpected stack")

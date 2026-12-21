@@ -44,6 +44,9 @@ if __name__ == "__main__":
     validate(target, stage="voice")
     os.environ["AWS_CONFIG_FILE"] = str(Path.home() / ".aws/connect-acxd-voice.config")
     session = boto3.Session(profile_name="connect-acxd-voice-tester", region_name=target["region"])
+    arn = session.client("sts", config=SETTINGS).get_caller_identity()["Arn"]
+    require(arn.startswith(f"arn:aws:sts::{target['account']}:assumed-role/AWSReservedSSO_ConnectACXDJuniorVoiceTester_"),
+            "Unexpected role")
     cf = session.client("cloudformation", config=SETTINGS)
     current = cf.describe_stacks(StackName="connect-demos-junior-voice")["Stacks"][0]
     verify(target, current, session.client("connect", config=SETTINGS))
