@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en-GB"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sprig · Junior voice</title>
+<style>
+body{background:#e1e9e4;color:#103934;font:17px/1.5 system-ui;margin:0;display:grid;place-items:center;min-height:100vh}
+main{max-width:440px;margin:20px;background:#fcfcf6;border-radius:32px;padding:36px;box-shadow:0 16px 48px #15362f18}
+header{display:flex;justify-content:space-between;align-items:center}strong{font-size:26px;letter-spacing:-1px}small{background:#e8ede5;padding:6px 12px;border-radius:30px;font-weight:600}
+h1{font-size:36px;letter-spacing:-1.5px;line-height:1.1}p{color:#46625c}
+section{background:#e2efdf;padding:20px;border-radius:18px;margin:24px 0}
+button{font:inherit;font-weight:650;padding:14px;border:none;cursor:pointer;color:white;background:#103934;border-radius:16px;flex:1}
+div{display:flex;gap:12px}button:disabled{opacity:.5;cursor:default}#end{background:#963727}
+</style>
+<main><header><strong>Sprig</strong><small>Junior · Adult test</small></header>
+<h1>Talk to Sprig Junior</h1>
+<p>Use headphones in a quiet space. Speak only about sample data. Starting a call sends microphone audio to Amazon Connect and incurs usage charges.</p>
+<p>After the greeting, say <b>“check my address”</b> or <b>“card colours”</b>. The bot will reply and hang up.</p>
+<section role="status">Checking call availability…</section>
+<div><button id="start" disabled>Start audio call</button><button id="mute" hidden>Mute</button><button id="end" hidden>End call</button></div>
+<p>One call per session · 90 seconds maximum</p>
+<audio autoplay></audio></main><script src="/client.js"></script></html>

@@ -352,3 +352,38 @@ Use the draft identity above and run `uv run --frozen python -m pipeline.release
 Review the hosting and mobile updates separately. Apply hosting first so only the authenticated HTML response allows same-origin microphone access. Login and error responses retain the deny policy. Roll back the mobile UI first if needed. No Connect contact or new AWS resource is needed for this device check.
 
 On a test phone, sign in and choose Get started, then Adult microphone check. In a quiet space without bystanders, select Start microphone check and say “hello”. Verify the meter responds and the microphone indicator clears after ten seconds, on Stop check, when backgrounded and before leaving the parent screen. Deny permission and confirm Continue without voice returns to sample bills. The meter measures signal level only. It does not record, upload or identify speech. The automated tests use simulated samples and cannot verify device behaviour.
+
+#### Stage 8 · Laptop access bootstrap
+
+With the verified voice inventory, run the following from the repository root.
+
+```sh
+AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-voice.config" uv run --frozen python -m pipeline.app_access prepare --stage laptop --primary-region us-east-1
+```
+
+Use the existing bootstrap administrator in the Identity Center primary region to install the private .release/laptop-deploy.local.yaml as connect-acxd-laptop-access. Review three one-hour assignments for the existing user and a named CloudFormation execution role. Keep the rendered file private. After installation verify with the following command.
+
+```sh
+AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-laptop.config" uv run --frozen python -m pipeline.app_access check --stage laptop
+```
+
+The tester can initiate billable WebRTC contacts on matching tagged laptop flows and stop matching tagged contacts. It must stay server-side. IAM does not enforce the demo budget. Verify the imported alias, admission limits, cleanup and expiry before initiating calls. Preserve the separate voice greeting and external Connect instance.
+
+#### Stage 8 · Solo speech test
+
+Run `uv run --frozen python -m pipeline.laptop_bot` and install the rendered private template as connect-demos-junior-laptop-bot in the Connect region. Its Lex V2 alias is associated with the external instance. The laptop flow imports the alias and returns it in its outputs for the tester to compare against the published content. The bot has two sample intents, no code hooks and no conversation logging configuration. Use only an adult voice and the sample phrases.
+
+```sh
+export AWS_CONFIG_FILE="$HOME/.aws/connect-acxd-laptop.config" STAGE=laptop
+AWS_PROFILE=connect-acxd-laptop-planner make plan
+# Execute only the reviewed change set after digest approval.
+AWS_PROFILE=connect-acxd-laptop-approver APPROVAL="$APPROVED_DIGEST" make apply
+AWS_PROFILE=connect-acxd-laptop-planner make plan
+npm ci --ignore-scripts --no-fund --no-audit
+npm run laptop
+uv run --frozen python -m pipeline.laptop --live
+```
+
+Open http://127.0.0.1:8788/ in Chrome within five minutes. Preview mode without --live never starts a contact. Use a trusted single-user laptop. The loopback process checks Host and Origin and refuses cross-origin POSTs. No hosted session or public endpoint is used. Browser meeting credentials are transient. Use headphones and allow the microphone only for the test. Say “check my address” or “card colours” after the prompt. Expect a sample bill or colour response and a disconnect. End call releases the microphone. Confirm the contact ended in Connect before closing the process.
+
+The laptop broker reserves one attempt with an exclusive local receipt, separate from the future hosted DynamoDB meter. It blocks another attempt across restarts. Keep the receipt until outcome and charges are reconciled, including on timeouts. No automatic restart or retry. The timer requests a stop after 90 seconds. It cannot enforce a billing limit if the process fails. Sandbox expiry blocks new tests but does not remove resources. Remove the laptop flow stack before the bot stack to release the import, then remove laptop access. Never delete the shared instance.

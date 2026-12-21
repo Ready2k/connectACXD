@@ -1,0 +1,219 @@
+AWSTemplateFormatVersion: '2010-09-09'
+Description: Junior Stage 8 adult-only speech test with no phone number
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks: [W6001] # The tester can only read the laptop stack outputs.
+Parameters:
+  InstanceArn:
+    Type: String
+    AllowedPattern: 'arn:aws:connect:[a-z0-9-]+:[0-9]{12}:instance/[0-9a-f-]{36}'
+  Owner:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{2,64}'
+  CostCenter:
+    Type: String
+    AllowedPattern: '[a-zA-Z0-9_-]{1,64}'
+  ExpiresAt:
+    Type: String
+    AllowedPattern: '[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z'
+Resources:
+  LaptopCall:
+    Type: AWS::Connect::ContactFlow
+    Properties:
+      InstanceArn: !Ref InstanceArn
+      Name: connect-demos-junior-laptop
+      Type: CONTACT_FLOW
+      Description: Single speech request with no transfer or recording.
+      Tags:
+        - {Key: Project, Value: connect-demos}
+        - {Key: Demo, Value: junior-accounts}
+        - {Key: Component, Value: laptop}
+        - {Key: Environment, Value: sandbox}
+        - {Key: ManagedBy, Value: cloudformation}
+        - {Key: Owner, Value: !Ref Owner}
+        - {Key: CostCenter, Value: !Ref CostCenter}
+        - {Key: ExpiresAt, Value: !Ref ExpiresAt}
+      Content: !Sub
+        - |
+            {
+              "Version": "2019-10-30",
+              "StartAction": "tag",
+              "Metadata": {
+                "entryPointPosition": {
+                  "x": 20,
+                  "y": 20
+                },
+                "ActionMetadata": {
+                  "tag": {
+                    "position": {
+                      "x": 170,
+                      "y": 20
+                    }
+                  },
+                  "ask": {
+                    "position": {
+                      "x": 430,
+                      "y": 20
+                    }
+                  },
+                  "bill": {
+                    "position": {
+                      "x": 730,
+                      "y": 20
+                    }
+                  },
+                  "card": {
+                    "position": {
+                      "x": 730,
+                      "y": 240
+                    }
+                  },
+                  "retry": {
+                    "position": {
+                      "x": 730,
+                      "y": 460
+                    }
+                  },
+                  "end": {
+                    "position": {
+                      "x": 1010,
+                      "y": 20
+                    }
+                  }
+                }
+              },
+              "Actions": [
+                {
+                  "Identifier": "tag",
+                  "Type": "TagContact",
+                  "Parameters": {
+                    "Tags": {
+                      "Project": "connect-demos",
+                      "Demo": "junior-accounts",
+                      "Environment": "sandbox",
+                      "Owner": "${Owner}",
+                      "CostCenter": "${CostCenter}",
+                      "Component": "laptop"
+                    }
+                  },
+                  "Transitions": {
+                    "NextAction": "ask",
+                    "Errors": [
+                      {
+                        "ErrorType": "NoMatchingError",
+                        "NextAction": "end"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "Identifier": "ask",
+                  "Type": "ConnectParticipantWithLexBot",
+                  "Parameters": {
+                    "Text": "Welcome to Sprig Junior. After the prompt, say check my address, or card colours.",
+                    "LexV2Bot": {
+                      "AliasArn": "${AliasArn}"
+                    }
+                  },
+                  "Transitions": {
+                    "NextAction": "retry",
+                    "Errors": [
+                      {
+                        "ErrorType": "NoMatchingCondition",
+                        "NextAction": "retry"
+                      },
+                      {
+                        "ErrorType": "InputTimeLimitExceeded",
+                        "NextAction": "end"
+                      },
+                      {
+                        "ErrorType": "NoMatchingError",
+                        "NextAction": "end"
+                      }
+                    ],
+                    "Conditions": [
+                      {
+                        "NextAction": "bill",
+                        "Condition": {
+                          "Operator": "Equals",
+                          "Operands": [
+                            "CheckAddress"
+                          ]
+                        }
+                      },
+                      {
+                        "NextAction": "card",
+                        "Condition": {
+                          "Operator": "Equals",
+                          "Operands": [
+                            "CardColours"
+                          ]
+                        }
+                      }
+                    ]
+                  }
+                },
+                {
+                  "Identifier": "bill",
+                  "Type": "MessageParticipant",
+                  "Parameters": {
+                    "Text": "For proof of address, choose a sample utility bill issued within the last ninety days. Goodbye."
+                  },
+                  "Transitions": {
+                    "NextAction": "end",
+                    "Errors": [
+                      {
+                        "ErrorType": "NoMatchingError",
+                        "NextAction": "end"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "Identifier": "card",
+                  "Type": "MessageParticipant",
+                  "Parameters": {
+                    "Text": "Your Junior card comes in mint, lilac, or peach. Goodbye."
+                  },
+                  "Transitions": {
+                    "NextAction": "end",
+                    "Errors": [
+                      {
+                        "ErrorType": "NoMatchingError",
+                        "NextAction": "end"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "Identifier": "retry",
+                  "Type": "MessageParticipant",
+                  "Parameters": {
+                    "Text": "I did not recognise that choice. No changes were made. Goodbye."
+                  },
+                  "Transitions": {
+                    "NextAction": "end",
+                    "Errors": [
+                      {
+                        "ErrorType": "NoMatchingError",
+                        "NextAction": "end"
+                      }
+                    ]
+                  }
+                },
+                {
+                  "Identifier": "end",
+                  "Type": "DisconnectParticipant",
+                  "Parameters": {},
+                  "Transitions": {}
+                }
+              ]
+            }
+        - AliasArn: !ImportValue connect-demos-junior-laptop-alias
+Outputs:
+  ProtectedInstance: {Value: !Ref InstanceArn}
+  AudioFlow: {Value: !GetAtt LaptopCall.ContactFlowArn}
+  SpeechAlias:
+    # Readback pins the expected alias without granting the tester Lex administration.
+    Value: !ImportValue connect-demos-junior-laptop-alias
