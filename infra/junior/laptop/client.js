@@ -11,12 +11,17 @@ function close(message){
  closed=true
  clearTimeout(timer)
  stream?.getTracks().forEach(track=>track.stop())
- if(submitted)post('/stop').catch(()=>{})
+ try{session?.audioVideo.stop()}catch{}
+ if(submitted)post('/stop').then(response=>{
+  if(!response.ok) say(message+' Connect disconnect unconfirmed.')
+ }).catch(()=>say(message+' Disconnect check unavailable.'))
  mute.hidden=end.hidden=true
  say(message)
- session?.audioVideo.stop()
- session?.destroy().catch(()=>{})
- devices?.destroy().catch(()=>{})
+ // Let the SDK send its leave message before destroying the transport.
+ setTimeout(async()=>{
+  await session?.destroy().catch(()=>{})
+  await devices?.destroy().catch(()=>{})
+ },3000)
 }
 end.onclick=()=>close('Call ended. Microphone off.')
 window.addEventListener('pagehide',()=>close('Session closed.'))
@@ -25,8 +30,10 @@ mute.onclick=()=>{
  if(av.realtimeIsLocalAudioMuted())av.realtimeUnmuteLocalAudio()
  else av.realtimeMuteLocalAudio()
  mute.textContent=av.realtimeIsLocalAudioMuted()?'Unmute':'Mute'
+ say(av.realtimeIsLocalAudioMuted()?'Connected. Microphone muted.':'Connected. Your microphone is on.')
 }
 start.onclick=async()=>{
+ let step='Microphone unavailable. No call placed.'
  start.hidden=true
  end.hidden=false
  say('Allow microphone access to continue.')
@@ -37,10 +44,17 @@ start.onclick=async()=>{
   say('Connecting to Amazon Connect…')
   submitted=true
   timer=setTimeout(()=>close('Time limit reached. Microphone off.'),90000)
+  step='Local call service unavailable.'
   const response=await post('/start')
-  if(!response.ok)throw Error()
+  step='Invalid meeting response.'
+  if(!response.ok){
+   const {error}=await response.json()
+   step='Call request failed ('+error+').'
+   throw Error()
+  }
   const {Meeting,Attendee}=await response.json()
   if(closed)return
+  step='Audio session setup failed.'
   const log=new NoOpLogger()
   devices=new DefaultDeviceController(log)
   session=new DefaultMeetingSession(new MeetingSessionConfiguration(Meeting,Attendee),log,devices)
@@ -49,12 +63,15 @@ start.onclick=async()=>{
    audioVideoDidStart(){if(!closed){say('Connected. Your microphone is on.');mute.hidden=false}},
    audioVideoDidStop(){close('Call ended. Microphone off.')}
   })
+  step='Could not attach the microphone.'
   await av.startAudioInput(stream)
   if(closed)return
+  step='Could not attach speaker audio.'
   await av.bindAudioElement(el('audio'))
+  step='Audio connection failed to start.'
   if(!closed)av.start()
  }catch{
-  close(submitted?'Could not connect. Microphone off.':'Microphone unavailable. No call placed. Reload to retry.')
+  close(step+' Microphone off.')
  }
 }
 fetch('/ready').then(r=>{

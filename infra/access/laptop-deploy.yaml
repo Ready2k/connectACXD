@@ -1,6 +1,11 @@
 AWSTemplateFormatVersion: '2010-09-09'
 Description: Stage 8 - isolated Junior laptop flow access
 Parameters:
+  RecoveryContact:
+    Type: String
+    Description: Single failed laptop contact for status and cleanup only
+    Default: '00000000-0000-0000-0000-000000000000'
+    AllowedPattern: '[a-f0-9]{8}(-[a-f0-9]{4}){3}-[a-f0-9]{12}'
   IdentityCenterArn:
     Type: String
     AllowedPattern: 'arn:aws:sso:::instance/ssoins-[a-zA-Z0-9-]{16}'
@@ -229,7 +234,13 @@ Resources:
               DateLessThan:
                 aws:CurrentTime: !Ref ExpiresAt
           - Effect: Allow
-            Action: connect:StopContact
+            Action: [connect:DescribeContact, connect:StopContact]
+            Resource: !Sub '${InstanceArn}/contact/${RecoveryContact}'
+            Condition:
+              DateLessThan:
+                aws:CurrentTime: !Ref ExpiresAt
+          - Effect: Allow
+            Action: [connect:DescribeContact, connect:StopContact]
             Resource: !Sub '${InstanceArn}/contact/*'
             Condition:
               StringEquals:

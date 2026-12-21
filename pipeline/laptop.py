@@ -4,6 +4,7 @@ from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import os
+import re
 from pathlib import Path
 import threading
 import time
@@ -31,7 +32,9 @@ class Call:
         self.contact = None
 
     def ready(self):
-        return not self.used and not self.receipt.exists() and time.time() < self.deadline
+        return (not self.used and not self.receipt.exists()
+                and not self.receipt.with_suffix(".contact.json").exists()
+                and time.time() < self.deadline)
 
     def start(self):
         with self.lock:
@@ -40,11 +43,24 @@ class Call:
             request = audio_request(self.instance, self.flow, str(uuid4()))
             with self.receipt.open("x") as file:
                 json.dump({"attempt": request["ClientToken"], "time": int(time.time())}, file)
-            result = self.connect.start_web_rtc_contact(**request)
+            try:
+                result = self.connect.start_web_rtc_contact(**request)
+            except ClientError as exc:
+                error = exc.response.get("Error", {}).get("Code", "")
+                code = error if re.fullmatch(r"[A-Za-z]{1,64}", error) else "ServiceError"
+                print("StartWebRTCContact failed", code, flush=True)
+                raise
+            except Exception as exc:
+                print("StartWebRTCContact failed", type(exc).__name__, flush=True)
+                raise
+            print("StartWebRTCContact accepted", flush=True)
             self.contact = result["ContactId"]
             timer = threading.Timer(90, self.stop)
             timer.daemon = True
             timer.start()
+            # Keep a private reconciliation handle even if browser setup fails.
+            with self.receipt.with_suffix(".contact.json").open("x") as f:
+                json.dump({"contact": self.contact}, f)
             data = result["ConnectionData"]
             return {key: data[key] for key in ("Meeting", "Attendee")}
 
@@ -52,14 +68,34 @@ class Call:
         with self.lock:
             self.used = True
             if not self.contact:
-                return
+                return True
+            params = dict(InstanceId=self.instance, ContactId=self.contact)
             try:
-                self.connect.stop_contact(InstanceId=self.instance, ContactId=self.contact)
+                self.connect.stop_contact(**params)
             except ClientError as exc:
-                if exc.response["Error"]["Code"] != "ContactNotFoundException":
+                code = exc.response["Error"]["Code"]
+                if code not in ("ContactNotFoundException", "ResourceNotFoundException"):
                     print("Stop unconfirmed. Check the contact in Connect.", flush=True)
-                    return
+                    return False
             self.contact = None
+            return True
+
+    def finish(self):
+        # Allow the SDK leave message to reach Connect before using the fallback.
+        with self.lock:
+            self.used = True
+            if not self.contact:
+                return True
+            for delay in (1, 2):
+                time.sleep(delay)
+                try:
+                    result = self.connect.describe_contact(InstanceId=self.instance, ContactId=self.contact)
+                    if result["Contact"].get("DisconnectTimestamp"):
+                        self.contact = None
+                        return True
+                except ClientError:
+                    continue
+        return self.stop()
 
 
 def live():
@@ -117,14 +153,19 @@ class Handler(BaseHTTPRequestHandler):
             return self.reply(403)
         try:
             if self.path == "/stop":
-                self.server.call.stop()
-                return self.reply(200)
+                return self.reply(200 if self.server.call.finish() else 503)
             if self.path == "/start":
                 return self.reply(200, json.dumps(self.server.call.start()).encode())
             self.reply(404)
+        except ClientError as exc:
+            code = exc.response.get("Error", {}).get("Code")
+            allowed = {"AccessDeniedException", "InvalidRequestException", "ResourceNotFoundException",
+                       "ThrottlingException", "ServiceQuotaExceededException", "InvalidParameterException"}
+            self.server.call.stop()
+            self.reply(503, json.dumps({"error": code if code in allowed else "ServiceError"}).encode())
         except Exception:
             self.server.call.stop()
-            self.reply(503)
+            self.reply(503, b'{"error":"LocalRequestFailed"}')
 
 
 if __name__ == "__main__":

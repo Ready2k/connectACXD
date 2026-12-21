@@ -5,6 +5,17 @@ import yaml
 
 
 class LaptopAccess(TestCase):
+    def test_recovery_is_one_literal_contact(self):
+        template = yaml.load(Path("infra/access/laptop-deploy.yaml").read_text(), Loader=yaml.BaseLoader)
+        grants = template["Resources"]["Tester"]["Properties"]["InlinePolicy"]["Statement"]
+        contact = template["Parameters"]["RecoveryContact"]
+        self.assertNotRegex("*", contact["AllowedPattern"])
+        self.assertEqual(contact["Default"], "00000000-0000-0000-0000-000000000000")
+        scoped, = [s for s in grants if "RecoveryContact" in s["Resource"]]
+        self.assertEqual(scoped["Resource"], "${InstanceArn}/contact/${RecoveryContact}")
+        self.assertEqual(scoped["Condition"]["DateLessThan"]["aws:CurrentTime"], "ExpiresAt")
+        self.assertEqual(set(scoped["Action"]), {"connect:DescribeContact", "connect:StopContact"})
+
     def test_separate_roles(self):
         access = yaml.load(Path("infra/access/laptop-deploy.yaml").read_text(),
                            Loader=yaml.BaseLoader)["Resources"]
@@ -24,7 +35,7 @@ class LaptopAccess(TestCase):
             self.assertNotIn(action, str(access))
         tester = access["Tester"]["Properties"]["InlinePolicy"]["Statement"]
         for operation, resource in (("StartWebRTCContact", "contact-flow"), ("StopContact", "contact")):
-            grant, = [s for s in tester if "connect:" + operation in s["Action"]]
+            grant, = [s for s in tester if "connect:" + operation in s["Action"] and s["Resource"].endswith("/*")]
             self.assertEqual(grant["Resource"], "${InstanceArn}/" + resource + "/*")
             condition = grant["Condition"]
             self.assertEqual(condition["StringEquals"]["aws:ResourceTag/Component"], "laptop")
@@ -61,6 +72,26 @@ class LaptopCall(TestCase):
             self.api.stop_contact.assert_called_once_with(
                 InstanceId=self.call.instance, ContactId="test-contact")
             self.assertNotIn("private", self.call.receipt.read_text())
+
+    def test_sdk_disconnect_needs_no_stop(self):
+        from unittest.mock import patch
+        self.call.contact = "test-contact"
+        self.api.describe_contact.return_value = {"Contact": {"DisconnectTimestamp": "ended"}}
+        with patch("pipeline.laptop.time.sleep"):
+            self.assertTrue(self.call.finish())
+        self.api.stop_contact.assert_not_called()
+        self.assertFalse(self.call.ready())
+
+    def test_failed_stop_is_not_reported_as_success(self):
+        from unittest.mock import patch
+        from botocore.exceptions import ClientError
+        self.call.contact = "test-contact"
+        self.api.describe_contact.return_value = {"Contact": {}}
+        self.api.stop_contact.side_effect = ClientError({"Error": {"Code": "AccessDenied"}}, "StopContact")
+        with patch("pipeline.laptop.time.sleep"):
+            self.assertFalse(self.call.finish())
+        self.assertEqual(self.call.contact, "test-contact")
+        self.api.stop_contact.assert_called_once()
 
     def test_uncertain_start_blocks_replay(self):
         self.api.start_web_rtc_contact.side_effect = TimeoutError

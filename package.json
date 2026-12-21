@@ -13,6 +13,6 @@
     "esbuild": "0.28.2"
   },
   "scripts": {
-    "laptop": "esbuild infra/junior/laptop/client.js --bundle --minify --outfile=.release/laptop-client.js --alias:@aws-sdk/client-chime-sdk-messaging=./node_modules/@aws-sdk/client-chime-sdk-messaging/dist-es/index.js"
+    "laptop": "esbuild infra/junior/laptop/client.js --bundle --minify --outfile=.release/laptop-client.js --alias:@aws-sdk/client-chime-sdk-messaging=./node_modules/@aws-sdk/client-chime-sdk-messaging/dist-es/index.js --define:global=globalThis"
   }
 }
